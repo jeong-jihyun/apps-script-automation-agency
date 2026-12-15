@@ -2,7 +2,7 @@
 
 앱스 스크립트 자동화 의뢰 CSV를 읽어 작업 시간·견적 범위, 위험 표시, 필요한 권한(scope) 목록을 만들고 시작용 .gs 뼈대 코드를 출력하는 명령줄 도구입니다. **스크립트를 구글에 배포하거나 실행하지 않습니다.**
 
-## 쓰는 법
+## 기획·디자인 문서\n- [제품 기획서](docs/기획서.md)\n- [디자인 컨셉](docs/디자인-컨셉.md)\n- [설계 요약](docs/design.md)\n\n이 저장소의 현재 제품은 고객용 대행 플랫폼이 아니라 내부 운영자용 CLI 의뢰 점검 도구입니다. 모바일 HTML은 동작 흐름을 보여 주는 컨셉 데모이며 실제 접수·결제·진행관리 기능을 제공하지 않습니다.\n\n## 쓰는 법
 ```
 python -m gasagency quote sample/requests.csv
 python -m gasagency gen daily_trigger
