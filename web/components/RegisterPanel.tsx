@@ -6,6 +6,7 @@ import { ScriptStore, type ScriptDoc } from "@/lib/scriptStore";
 import { emptySettings, SETTINGS_FILE, type Settings } from "@/lib/driveStore";
 import { KIND_LABEL, missingScopes, openFileUrl, parseTargetUrl, type TargetKind } from "@/lib/google";
 import { DEFAULT_ENTRY, runnableFunctions } from "@/lib/runner";
+import { getTask } from "@/lib/tasks";
 import CopyButton from "./CopyButton";
 import { checkSyntax } from "@/lib/syntax";
 
@@ -19,6 +20,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
   const [pick, setPick] = useState("");
   const [url, setUrl] = useState("");
   const [agree, setAgree] = useState(false);
+  const [agreeKind, setAgreeKind] = useState(false);
   const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; link?: string } | null>(null);
@@ -41,7 +43,9 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
     setEntry(want && fns.includes(want) ? want : fns[0] ?? "");
   }, [target, fns, doc.taskId, doc.registrations]);
   const passOk = Boolean(passUntil && passUntil > now);
-  const hint = (doc.config?.container as TargetKind | undefined) ?? null;
+  // 붙일 곳 추천: 예제는 예제 정보, 작업 8종은 모두 시트용
+  const hint = (doc.config?.container as TargetKind | undefined) ?? (getTask(doc.taskId) ? "sheet" : null);
+  const mismatch = Boolean(target && hint && target.kind !== hint);
 
   function chooseNew() {
     const s = settings?.sheets.find((x) => x.id === pick);
@@ -52,7 +56,8 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
   function pickTarget(kind: TargetKind, id: string, name?: string) {
     const prev = doc.registrations.find((r) => r.sheetId === id);
     setTarget({ sheetId: id, kind, sheetName: name ?? prev?.sheetName ?? (kind === "standalone" ? "단독 스크립트" : `직접 입력한 ${KIND_LABEL[kind]}`), scriptId: prev?.scriptId, deploymentId: prev?.deploymentId });
-    setMsg(null); setAgree(false);
+    setAgreeKind(false);
+    setMsg(null); setAgree(false); setAgreeKind(false);
   }
 
   async function register() {
@@ -92,7 +97,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
         <ul className="plain reg-list">
           {doc.registrations.map((r) => (
             <li key={r.sheetId}>
-              <div><b>{r.sheetName}</b> <span className="tag tag-mute">{KIND_LABEL[r.kind ?? "sheet"]}</span> <span className={`tag ${r.version < latest.v ? "tag-warn" : ""}`}>v{r.version}{r.version < latest.v ? " · 최신 아님" : ""}</span>
+              <div><b>{r.sheetName}</b> <span className={`tag ${hint && (r.kind ?? "sheet") !== hint ? "tag-warn" : "tag-mute"}`}>{KIND_LABEL[r.kind ?? "sheet"]}{hint && (r.kind ?? "sheet") !== hint ? ` · ${KIND_LABEL[hint]}용 코드라 실행 안 됨` : ""}</span> <span className={`tag ${r.version < latest.v ? "tag-warn" : ""}`}>v{r.version}{r.version < latest.v ? " · 최신 아님" : ""}</span>
                 <div className="small-inline muted">{when(r.registeredAt)}{r.entry ? ` · 실행 함수 ${r.entry}` : ""}{r.menu ? " · 메뉴 있음" : ""}</div></div>
               <div className="ver-btns">
                 {r.webAppUrl && <a className="btn btn-sm btn-primary" href={r.webAppUrl} target="_blank" rel="noreferrer">▶ 실행 URL</a>}
@@ -123,7 +128,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
             <input className="inp" value={url} onChange={(e) => { setUrl(e.target.value); setPick(""); }} placeholder="또는 구글 시트·문서·슬라이드·설문지 주소 붙여넣기" aria-label="시트 주소" />
             <button className="btn btn-primary" onClick={chooseNew}>다음</button>
           </div>
-          {!doc.registrations.some((r) => r.kind === "standalone") && (
+          {(!hint || hint === "standalone") && !doc.registrations.some((r) => r.kind === "standalone") && (
             <p><button className="btn btn-sm" onClick={() => pickTarget("standalone", "standalone")}>파일 없이 단독 스크립트로 등록</button> <span className="muted small">메일·드라이브·캘린더 예제용</span></p>
           )}
           <p className="muted small">자주 쓰는 시트 목록은 <Link className="link" href="/settings">설정</Link>에서 관리합니다.</p>
@@ -146,6 +151,12 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
           {web && lacking.length > 0 && (
             <p className="msg msg-warn">실행 URL을 만들려면 권한을 한 번 더 허용해야 합니다. <button className="link" onClick={() => login(true)}>권한 다시 허용하기</button></p>
           )}
+          {mismatch && (
+            <div className="msg msg-err">
+              <b>붙일 곳이 맞지 않습니다.</b> 이 코드는 <b>{KIND_LABEL[hint!]}</b>용인데 <b>{KIND_LABEL[target.kind]}</b>에 등록하려고 합니다. 이대로 등록하면 실행할 때 「연결되어 있지 않습니다」 오류가 납니다.
+              <label className="fld-bool"><input type="checkbox" checked={agreeKind} onChange={(e) => setAgreeKind(e.target.checked)} /><span>그래도 등록합니다</span></label>
+            </div>
+          )}
           {warnings.length > 0 && (
             <div className="msg msg-warn">
               <b>이 코드에서 확인할 점</b>
@@ -159,7 +170,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
             ) : (
               <input className="inp inp-short otp" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="인증 앱 6자리" aria-label="OTP 6자리" />
             )}
-            <button className="btn btn-primary" onClick={register} disabled={busy || !entry || (!passOk && otp.length !== 6) || (warnings.length > 0 && !agree) || (web && lacking.length > 0)}>{busy ? "등록 중…" : target.scriptId ? "재등록" : "등록"}</button>
+            <button className="btn btn-primary" onClick={register} disabled={busy || !entry || (!passOk && otp.length !== 6) || (warnings.length > 0 && !agree) || (web && lacking.length > 0) || (mismatch && !agreeKind)}>{busy ? "등록 중…" : target.scriptId ? "재등록" : "등록"}</button>
             <button className="btn" onClick={() => setTarget(null)} disabled={busy}>취소</button>
           </div>
         </div>
