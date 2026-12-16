@@ -29,6 +29,14 @@ export default function ExampleView() {
         {ex.entry && <span className="tag tag-mute">실행 함수 {ex.entry}</span>}
       </p>
       <div className="builder">
+        {(ex.needsSelection || ex.usesActiveSheet) && (
+          <section className="panel warn">
+            <h2>실행 방법 주의</h2>
+            {ex.needsSelection
+              ? <p>이 예제는 <b>시트에서 칸을 선택한 뒤</b> 실행하는 코드입니다. 실행 URL에는 선택한 칸이 없으니, 등록 후 PC에서 파일을 열고 위쪽 <b>「자동화」 메뉴</b>로 실행하세요.</p>
+              : <p>이 예제는 <b>열려 있는 탭</b>을 기준으로 동작합니다. 실행 URL을 열면 <b>실행할 탭을 고르는 버튼</b>이 나옵니다.</p>}
+          </section>
+        )}
         {ex.settings.length > 0 && (
           <section className="panel warn">
             <h2>먼저 넣어야 할 값</h2>

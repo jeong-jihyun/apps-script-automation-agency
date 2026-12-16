@@ -2,7 +2,7 @@
 export type ExampleItem = {
   id: string; slug: string; title: string; summary: string;
   kinds: string[]; container: "sheet" | "doc" | "slides" | "form" | "standalone";
-  needsKey: boolean; settings: string[]; syntaxOk: boolean; functions: string[]; entry: string; source: string;
+  needsKey: boolean; settings: string[]; usesActiveSheet?: boolean; needsSelection?: boolean; syntaxOk: boolean; functions: string[]; entry: string; source: string;
 };
 export type ExampleIndex = { source: string; count: number; items: ExampleItem[] };
 export type ExampleDetail = ExampleItem & { readme: string; code: string };

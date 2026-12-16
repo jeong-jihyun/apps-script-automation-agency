@@ -21,7 +21,7 @@ test("실행 도우미 코드는 문법이 맞고, 확인 후 실행·나만 접
   const src = buildRunner({ entry: "sendSummary", web: true, menu: true });
   const c = checkSyntax(src);
   assert.ok(c.ok, c.message);
-  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahEsc_", "sahRun_", "sahRunFromMenu"].sort());
+  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahEsc_", "sahHint_", "sahRun_", "sahRunFromMenu"].sort());
   assert.match(src, /run !== '1'/);
   assert.match(src, /구글 환경에서 실행해 보지 않은 초안/);
   assert.deepEqual(runnerPlan(["doGet"], { web: true, menu: true }), { web: false, menu: true, notes: ["코드에 이미 doGet이 있어 실행 URL은 만들지 않았습니다."] });
@@ -97,4 +97,14 @@ test("단독 스크립트: parentId 없이 생성, 메뉴 없음 / 문서용 메
   assert.equal(r.menu, false);
   assert.throws(() => validateInput({ sheetId: SHEET, kind: "standalone", code: "function a(){}", entry: "a" }), /파일 주소/);
   assert.match(buildRunner({ entry: "a", web: false, menu: true, ui: "doc" }), /DocumentApp\.getUi\(\)/);
+});
+
+test("실행 도우미: 시트는 탭 고르기 버튼과 setActiveSheet, 오류 안내 포함", () => {
+  const src = buildRunner({ entry: "deleteBlankRows", web: true, menu: true, ui: "sheet" });
+  assert.ok(checkSyntax(src).ok);
+  assert.match(src, /var SAH_SHEET = true/);
+  assert.match(src, /setActiveSheet\(sh\)/);
+  assert.match(src, /탭에서 실행/);
+  assert.match(src, /sahHint_/);
+  assert.match(buildRunner({ entry: "a", web: true, menu: false, ui: "doc" }), /var SAH_SHEET = false/);
 });

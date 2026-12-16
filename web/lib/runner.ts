@@ -12,14 +12,29 @@ export function buildRunner({ entry, web, menu, ui = "sheet" }: RunnerOpts): str
  * ⚠ 구글 환경에서 실행해 보지 않은 초안입니다. 사본 시트에서 먼저 시험하세요.
  */
 var SAH_ENTRY = ${JSON.stringify(entry)};
+var SAH_SHEET = ${ui === "sheet" ? "true" : "false"}; // 시트에 붙인 스크립트인지
 
-function sahRun_() {
+// sheetName을 주면 그 탭을 '열려 있는 탭'으로 정한 뒤 실행합니다(실행 URL에는 열린 화면이 없기 때문).
+function sahRun_(sheetName) {
+  if (SAH_SHEET && sheetName) {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sh = ss && ss.getSheetByName(sheetName);
+    if (!sh) throw new Error('탭을 찾을 수 없습니다: ' + sheetName);
+    ss.setActiveSheet(sh);
+  }
   var fn = globalThis[SAH_ENTRY];
   if (typeof fn !== 'function') throw new Error('실행할 함수를 찾을 수 없습니다: ' + SAH_ENTRY);
   Logger.clear();
   var started = Date.now();
   fn();
   return { log: Logger.getLog(), ms: Date.now() - started };
+}
+
+function sahHint_(msg) {
+  if (/null|undefined/.test(String(msg))) {
+    return '열려 있는 탭이나 선택한 칸이 필요한 코드일 수 있습니다. 탭을 골라 다시 실행하거나, PC에서 파일을 열고 위쪽 「자동화」 메뉴로 실행해 보세요.';
+  }
+  return '';
 }
 
 function sahEsc_(s) {
@@ -34,18 +49,36 @@ function doGet(e) {
   var url = ScriptApp.getService().getUrl();
   var box = '<div style="font-family:sans-serif;padding:20px;max-width:640px;margin:auto;line-height:1.6">';
   var html;
+  var btn = function (href, label) {
+    return '<a href="' + sahEsc_(href) + '" target="_top" style="display:inline-block;background:#167C78;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold;margin:0 8px 8px 0">' + sahEsc_(label) + '</a>';
+  };
+  var sheetParam = e && e.parameter && e.parameter.sheet ? String(e.parameter.sheet) : '';
   if (!e || !e.parameter || e.parameter.run !== '1') {
+    var buttons = '';
+    if (SAH_SHEET) {
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      var tabs = ss ? ss.getSheets().map(function (s) { return s.getName(); }) : [];
+      buttons = '<p>어느 탭에서 실행할까요?</p><p>' + tabs.map(function (t) {
+        return btn(url + '?run=1&sheet=' + encodeURIComponent(t), '▶ 「' + t + '」 탭에서 실행');
+      }).join('') + '</p>';
+    } else {
+      buttons = '<p>' + btn(url + '?run=1', '▶ 실행') + '</p>';
+    }
     html = box + '<h2 style="color:#172B3A">시트 자동화 도우미</h2>' +
-      '<p>실행할 함수: <b>' + sahEsc_(SAH_ENTRY) + '</b></p>' +
-      '<p><a href="' + sahEsc_(url) + '?run=1" target="_top" style="display:inline-block;background:#167C78;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">▶ 실행</a></p>' +
-      '<p style="color:#5B6B77;font-size:14px">이 주소는 나만 열 수 있습니다.</p></div>';
+      '<p>실행할 함수: <b>' + sahEsc_(SAH_ENTRY) + '</b></p>' + buttons +
+      '<p style="color:#5B6B77;font-size:14px">이 주소는 나만 열 수 있습니다. 선택한 칸이 필요한 코드는 PC에서 파일을 열고 「자동화」 메뉴로 실행하세요.</p></div>';
   } else {
     try {
-      var r = sahRun_();
+      var r = sahRun_(sheetParam);
       html = box + '<h2 style="color:#167C78">✅ 실행했습니다 (' + r.ms + 'ms)</h2>' +
+        (sheetParam ? '<p>탭: <b>' + sahEsc_(sheetParam) + '</b></p>' : '') +
         (r.log ? '<pre style="white-space:pre-wrap;background:#F5F7F8;padding:12px;border-radius:8px">' + sahEsc_(r.log) + '</pre>' : '<p>기록 없음</p>');
     } catch (err) {
-      html = box + '<h2 style="color:#B42318">⚠ 오류</h2><p>' + sahEsc_(err && err.message ? err.message : err) + '</p>';
+      var m = err && err.message ? err.message : String(err);
+      var hint = sahHint_(m);
+      html = box + '<h2 style="color:#B42318">⚠ 오류</h2><p>' + sahEsc_(m) + '</p>' +
+        (hint ? '<p style="background:#FDF6E7;padding:12px;border-radius:8px">' + sahEsc_(hint) + '</p>' : '') +
+        '<p>' + btn(url, '‹ 다시 고르기') + '</p>';
     }
     html += '<p style="color:#5B6B77;font-size:14px">' + sahEsc_(new Date().toLocaleString()) + '</p></div>';
   }
@@ -65,7 +98,8 @@ function sahRunFromMenu() {
     var r = sahRun_();
     ui.alert('실행했습니다', r.log || '완료', ui.ButtonSet.OK);
   } catch (err) {
-    ui.alert('오류', String(err && err.message ? err.message : err), ui.ButtonSet.OK);
+    var m = err && err.message ? err.message : String(err);
+    ui.alert('오류', m + (sahHint_(m) ? '\\n\\n' + sahHint_(m) : ''), ui.ButtonSet.OK);
   }
 }
 `);

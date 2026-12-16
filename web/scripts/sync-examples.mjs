@@ -75,6 +75,8 @@ for (const d of dirs) {
     id, slug: d, title, summary,
     kinds: kinds(code), container: container(code, readme),
     needsKey: settings.some((k) => /KEY|TOKEN|SECRET/.test(k)), settings,
+    usesActiveSheet: /getActiveSheet\(\)/.test(code),
+    needsSelection: /getActiveRange|getSelection|getActiveCell|getCurrentCell|getCursor/.test(code),
     syntaxOk: fns !== null, functions: fns ?? [], entry: fns ? entryOf(readme, fns) : "",
     source: `${SOURCE_REPO}/tree/main/${encodeURIComponent(d)}`,
   };
