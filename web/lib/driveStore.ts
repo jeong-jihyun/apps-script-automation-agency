@@ -1,0 +1,72 @@
+// 내 구글 드라이브의 '시트 자동화 도우미' 폴더에 JSON 파일로 보관한다(drive.file: 이 앱이 만든 파일만 접근).
+export const FOLDER_NAME = "시트 자동화 도우미";
+const DRIVE = "https://www.googleapis.com/drive/v3/files";
+const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files";
+
+type Api = <T = unknown>(url: string, init?: RequestInit, raw?: boolean) => Promise<T>;
+type FileRef = { id: string; name: string; webViewLink?: string; modifiedTime?: string };
+
+const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+
+export class DriveStore {
+  private folder: FileRef | null = null;
+  private ids = new Map<string, string>();
+  private api: Api;
+  constructor(api: Api) { this.api = api; }
+
+  async ensureFolder(): Promise<FileRef> {
+    if (this.folder) return this.folder;
+    const q = `name='${esc(FOLDER_NAME)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
+    const r = await this.api<{ files: FileRef[] }>(`${DRIVE}?q=${encodeURIComponent(q)}&fields=files(id,name,webViewLink)&spaces=drive`);
+    this.folder = r.files[0] ?? (await this.api<FileRef>(`${DRIVE}?fields=id,name,webViewLink`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }),
+    }));
+    return this.folder;
+  }
+
+  private async findId(name: string): Promise<string | null> {
+    if (this.ids.has(name)) return this.ids.get(name)!;
+    const f = await this.ensureFolder();
+    const q = `name='${esc(name)}' and '${f.id}' in parents and trashed=false`;
+    const r = await this.api<{ files: FileRef[] }>(`${DRIVE}?q=${encodeURIComponent(q)}&fields=files(id,name)&spaces=drive`);
+    const id = r.files[0]?.id ?? null;
+    if (id) this.ids.set(name, id);
+    return id;
+  }
+
+  async readJson<T>(name: string, fallback: T): Promise<T> {
+    const id = await this.findId(name);
+    if (!id) return fallback;
+    const text = await this.api<string>(`${DRIVE}/${id}?alt=media`, {}, true);
+    try { return JSON.parse(text) as T; } catch { throw new Error(`드라이브의 ${name} 파일 내용이 손상되었습니다.`); }
+  }
+
+  async writeJson(name: string, data: unknown): Promise<void> {
+    const body = JSON.stringify(data, null, 2);
+    const id = await this.findId(name);
+    if (id) {
+      await this.api(`${UPLOAD}/${id}?uploadType=media`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
+      return;
+    }
+    const f = await this.ensureFolder();
+    const boundary = "gasb" + Math.random().toString(36).slice(2);
+    const multipart =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+      JSON.stringify({ name, parents: [f.id], mimeType: "application/json" }) +
+      `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+    const r = await this.api<FileRef>(`${UPLOAD}?uploadType=multipart&fields=id`, {
+      method: "POST",
+      headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+      body: multipart,
+    });
+    this.ids.set(name, r.id);
+  }
+}
+
+// 설정 파일(settings.json) 형식
+export type SavedSheet = { name: string; id: string; url: string };
+export type Settings = { version: 1; account: string; clientId: string; sheets: SavedSheet[]; updatedAt: string };
+export const emptySettings = (): Settings => ({ version: 1, account: "", clientId: "", sheets: [], updatedAt: "" });
+export const SETTINGS_FILE = "settings.json";

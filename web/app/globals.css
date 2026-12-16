@@ -127,3 +127,18 @@ ul.msg { padding: 10px 12px 10px 30px; }
 .tbl th, .tbl td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; white-space: nowrap; }
 .tbl th { background: var(--surface); color: var(--muted); font-weight: 500; width: 1%; }
 .tbl tr:last-child th, .tbl tr:last-child td { border-bottom: 0; }
+
+/* 3단계: 설정 */
+.nav { display: flex; align-items: center; gap: 14px; }
+.hdr-auth { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.14); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 0 0 8px; font-size: 15px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.kv code { font-size: 13px; background: var(--surface); padding: 2px 6px; border-radius: 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.inp { font: inherit; font-size: 16px; padding: 10px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 10px; flex: 1 1 240px; min-width: 0; }
+.inp-short { flex: 1 1 140px; }
+.sub { font-size: 15px; color: var(--navy); margin: 20px 0 8px; }
+.sheet-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.btn-sm { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.err-text { color: var(--danger); }
