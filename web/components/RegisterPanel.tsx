@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { ScriptStore, type ScriptDoc } from "@/lib/scriptStore";
 import { emptySettings, SETTINGS_FILE, type Settings } from "@/lib/driveStore";
-import { sheetIdFromUrl } from "@/lib/google";
+import { missingScopes, sheetIdFromUrl } from "@/lib/google";
+import { DEFAULT_ENTRY, runnableFunctions } from "@/lib/runner";
+import CopyButton from "./CopyButton";
 import { checkSyntax } from "@/lib/syntax";
 
 const when = (iso: string) => new Date(iso).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
@@ -12,7 +14,7 @@ const editorUrl = (id: string) => `https://script.google.com/d/${id}/edit`;
 
 /** 시트에 등록·재등록. 등록마다 OTP 확인이 필요하다(서버에서 검사). */
 export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; dirty: boolean; onDoc: (d: ScriptDoc) => void }) {
-  const { token, store, passUntil, otpReady, verifyOtp, clearPass } = useAuth();
+  const { token, store, passUntil, otpReady, verifyOtp, clearPass, login } = useAuth();
   const [settings, setSettings] = useState<Settings | null>(null);
   const [pick, setPick] = useState("");
   const [url, setUrl] = useState("");
@@ -20,13 +22,24 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
   const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; link?: string } | null>(null);
-  const [target, setTarget] = useState<{ sheetId: string; sheetName: string; scriptId?: string } | null>(null);
+  const [target, setTarget] = useState<{ sheetId: string; sheetName: string; scriptId?: string; deploymentId?: string } | null>(null);
+  const [entry, setEntry] = useState("");
+  const [web, setWeb] = useState(true);
+  const [menu, setMenu] = useState(true);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { store?.readJson<Settings>(SETTINGS_FILE, emptySettings()).then(setSettings).catch(() => setSettings(emptySettings())); }, [store]);
 
   const latest = doc.versions.at(-1)!;
-  const warnings = useMemo(() => checkSyntax(latest.code).warnings, [latest.code]);
+  const syn = useMemo(() => checkSyntax(latest.code), [latest.code]);
+  const warnings = syn.warnings;
+  const fns = useMemo(() => runnableFunctions(syn.functions), [syn.functions]);
+  const lacking = token ? missingScopes(token) : [];
+  useEffect(() => {
+    const prev = doc.registrations.find((r) => r.sheetId === target?.sheetId);
+    const want = prev?.entry ?? DEFAULT_ENTRY[doc.taskId];
+    setEntry(want && fns.includes(want) ? want : fns[0] ?? "");
+  }, [target, fns, doc.taskId, doc.registrations]);
   const passOk = Boolean(passUntil && passUntil > now);
 
   function chooseNew() {
@@ -34,7 +47,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
     const id = s?.id ?? sheetIdFromUrl(url);
     if (!id) { setMsg({ ok: false, text: "시트를 고르거나 시트 주소를 붙여넣어 주세요." }); return; }
     const prev = doc.registrations.find((r) => r.sheetId === id);
-    setTarget({ sheetId: id, sheetName: s?.name ?? prev?.sheetName ?? "직접 입력한 시트", scriptId: prev?.scriptId });
+    setTarget({ sheetId: id, sheetName: s?.name ?? prev?.sheetName ?? "직접 입력한 시트", scriptId: prev?.scriptId, deploymentId: prev?.deploymentId });
     setMsg(null); setAgree(false);
   }
 
@@ -49,16 +62,18 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
       }
       const r = await fetch("/api/register", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token.access, sheetId: target.sheetId, scriptId: target.scriptId, title: `시트 자동화 도우미 - ${doc.name}`, code: latest.code }),
+        body: JSON.stringify({ token: token.access, sheetId: target.sheetId, scriptId: target.scriptId, deploymentId: target.deploymentId, title: `시트 자동화 도우미 - ${doc.name}`, code: latest.code, entry, web, menu }),
       });
-      const b = (await r.json().catch(() => ({}))) as { ok?: boolean; scriptId?: string; editorUrl?: string; created?: boolean; error?: string; needOtp?: boolean };
+      const b = (await r.json().catch(() => ({}))) as { ok?: boolean; scriptId?: string; editorUrl?: string; created?: boolean; error?: string; needOtp?: boolean; deploymentId?: string; webAppUrl?: string; menu?: boolean; notes?: string[] };
       clearPass();
       if (!b.ok || !b.scriptId) { setMsg({ ok: false, text: b.error ?? "등록하지 못했습니다." }); return; }
       const d = await new ScriptStore(store).addRegistration(doc.id, {
         sheetId: target.sheetId, sheetName: target.sheetName, scriptId: b.scriptId, registeredAt: new Date().toISOString(), version: latest.v,
+        entry, deploymentId: b.deploymentId, webAppUrl: b.webAppUrl, menu: b.menu,
       });
       onDoc(d); setTarget(null); setAgree(false); setUrl(""); setPick("");
-      setMsg({ ok: true, text: `${b.created ? "등록" : "재등록"}했습니다 (v${latest.v}). 편집기를 열어 실행할 함수를 고르고 ▶실행을 한 번 누른 뒤 권한을 허용하세요.`, link: b.editorUrl });
+      const how = b.webAppUrl ? "위 「▶ 실행 URL」 버튼으로 열고 ▶ 실행을 누르세요. 처음 한 번은 구글 권한 허용 화면이 나옵니다." : "편집기를 열어 ▶실행을 한 번 누른 뒤 권한을 허용하세요.";
+      setMsg({ ok: true, text: `${b.created ? "등록" : "재등록"}했습니다 (v${latest.v}). ${how}${b.notes?.length ? " " + b.notes.join(" ") : ""}`, link: b.webAppUrl ? undefined : b.editorUrl });
     } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
     finally { setBusy(false); }
   }
@@ -73,11 +88,13 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
           {doc.registrations.map((r) => (
             <li key={r.sheetId}>
               <div><b>{r.sheetName}</b> <span className={`tag ${r.version < latest.v ? "tag-warn" : ""}`}>v{r.version}{r.version < latest.v ? " · 최신 아님" : ""}</span>
-                <div className="small-inline muted">{when(r.registeredAt)}</div></div>
+                <div className="small-inline muted">{when(r.registeredAt)}{r.entry ? ` · 실행 함수 ${r.entry}` : ""}{r.menu ? " · 시트 메뉴 있음" : ""}</div></div>
               <div className="ver-btns">
+                {r.webAppUrl && <a className="btn btn-sm btn-primary" href={r.webAppUrl} target="_blank" rel="noreferrer">▶ 실행 URL</a>}
+                {r.webAppUrl && <CopyButton text={r.webAppUrl} label="URL 복사" />}
                 <a className="btn btn-sm" href={editorUrl(r.scriptId)} target="_blank" rel="noreferrer">편집기 열기</a>
                 <a className="btn btn-sm" href={`https://docs.google.com/spreadsheets/d/${r.sheetId}/edit`} target="_blank" rel="noreferrer">시트 열기</a>
-                <button className="btn btn-sm" onClick={() => { setTarget({ sheetId: r.sheetId, sheetName: r.sheetName, scriptId: r.scriptId }); setMsg(null); setAgree(false); }}>v{latest.v}로 재등록</button>
+                <button className="btn btn-sm" onClick={() => { setTarget({ sheetId: r.sheetId, sheetName: r.sheetName, scriptId: r.scriptId, deploymentId: r.deploymentId }); setMsg(null); setAgree(false); }}>{r.webAppUrl ? `v${latest.v}로 재등록` : `v${latest.v}로 재등록 + 실행 URL`}</button>
               </div>
             </li>
           ))}
@@ -111,6 +128,16 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
             <dt>올릴 버전</dt><dd>v{latest.v} {latest.note && <span className="muted">({latest.note})</span>}</dd>
             <dt>방식</dt><dd>{target.scriptId ? "기존 스크립트의 「시트자동화도우미」 파일만 교체(다른 파일은 그대로)" : "이 시트에 새 스크립트 프로젝트를 만듦"}</dd>
           </dl>
+          <label className="fld"><span className="fld-label">실행 URL·메뉴로 실행할 함수</span>
+            <select value={entry} onChange={(e) => setEntry(e.target.value)}>
+              {fns.map((f) => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </label>
+          <label className="fld-bool"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} /><span>나만 여는 실행 URL 만들기</span></label>
+          <label className="fld-bool"><input type="checkbox" checked={menu} onChange={(e) => setMenu(e.target.checked)} /><span>시트 위쪽에 「자동화」 메뉴 넣기 (PC·브라우저에서 보임)</span></label>
+          {web && lacking.length > 0 && (
+            <p className="msg msg-warn">실행 URL을 만들려면 권한을 한 번 더 허용해야 합니다. <button className="link" onClick={() => login(true)}>권한 다시 허용하기</button></p>
+          )}
           {warnings.length > 0 && (
             <div className="msg msg-warn">
               <b>이 코드에서 확인할 점</b>
@@ -124,7 +151,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
             ) : (
               <input className="inp inp-short otp" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="인증 앱 6자리" aria-label="OTP 6자리" />
             )}
-            <button className="btn btn-primary" onClick={register} disabled={busy || (!passOk && otp.length !== 6) || (warnings.length > 0 && !agree)}>{busy ? "등록 중…" : target.scriptId ? "재등록" : "등록"}</button>
+            <button className="btn btn-primary" onClick={register} disabled={busy || !entry || (!passOk && otp.length !== 6) || (warnings.length > 0 && !agree) || (web && lacking.length > 0)}>{busy ? "등록 중…" : target.scriptId ? "재등록" : "등록"}</button>
             <button className="btn" onClick={() => setTarget(null)} disabled={busy}>취소</button>
           </div>
         </div>

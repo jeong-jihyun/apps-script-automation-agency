@@ -1,50 +1,83 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerScript, validateInput, OUR_FILE } from "../lib/register.ts";
+import { buildRunner, RUNNER_FILE, runnerPlan, runnableFunctions } from "../lib/runner.ts";
+import { checkSyntax } from "../lib/syntax.ts";
 
 const SHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
 const SCRIPT = "1ScriptIdAbCdEfGhIjKlMnOpQrStUvWx";
+const DEP = "AKfycbDeploymentIdAbCdEfGhIjKlMnOp";
 const res = (status: number, b: unknown) => new Response(JSON.stringify(b), { status });
+const base = { token: "t", sheetId: SHEET, title: "x", code: "function a(){}", entry: "a", web: true, menu: true };
 
-test("입력 검사: 시트 ID·구문 오류", () => {
-  assert.throws(() => validateInput({ sheetId: "x", code: "function a(){}" }), /시트 주소/);
-  assert.throws(() => validateInput({ sheetId: SHEET, code: "function a( {" }), /구문 오류/);
-  assert.equal(validateInput({ sheetId: SHEET, code: "function a(){}", title: "" }).title, "시트 자동화 도우미");
+test("입력 검사: 시트 ID·구문 오류·없는 실행 함수", () => {
+  assert.throws(() => validateInput({ sheetId: "x", code: "function a(){}", entry: "a" }), /시트 주소/);
+  assert.throws(() => validateInput({ sheetId: SHEET, code: "function a( {", entry: "a" }), /구문 오류/);
+  assert.throws(() => validateInput({ sheetId: SHEET, code: "function a(){}", entry: "b" }), /실행할 함수/);
+  assert.equal(validateInput({ sheetId: SHEET, code: "function a(){}", entry: "a", title: "" }).title, "시트 자동화 도우미");
 });
 
-test("처음 등록: 프로젝트 생성 후 매니페스트+코드 업로드", async () => {
+test("실행 도우미 코드는 문법이 맞고, 확인 후 실행·나만 접근", () => {
+  const src = buildRunner({ entry: "sendSummary", web: true, menu: true });
+  const c = checkSyntax(src);
+  assert.ok(c.ok, c.message);
+  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahEsc_", "sahRun_", "sahRunFromMenu"].sort());
+  assert.match(src, /run !== '1'/);
+  assert.match(src, /구글 환경에서 실행해 보지 않은 초안/);
+  assert.deepEqual(runnerPlan(["doGet"], { web: true, menu: true }), { web: false, menu: true, notes: ["코드에 이미 doGet이 있어 실행 URL은 만들지 않았습니다."] });
+  assert.deepEqual(runnableFunctions(["a", "b_", "onOpen", "doGet", "sahRun_", "main"]), ["a", "main"]);
+});
+
+test("처음 등록: 프로젝트 생성 → 파일(매니페스트 webapp 나만) → 버전 → 배포 생성", async () => {
   const calls: { m: string; u: string; b?: string }[] = [];
   const f = (async (u: string, i: RequestInit = {}) => {
-    calls.push({ m: i.method ?? "GET", u, b: i.body as string });
-    if (i.method === "POST") return res(200, { scriptId: SCRIPT });
+    const m = i.method ?? "GET"; calls.push({ m, u, b: i.body as string });
+    if (m === "POST" && u.endsWith("/projects")) return res(200, { scriptId: SCRIPT });
+    if (u.endsWith("/versions")) return res(200, { versionNumber: 1 });
+    if (u.endsWith("/deployments")) return res(200, { deploymentId: DEP, entryPoints: [{ entryPointType: "WEB_APP", webApp: { url: "https://script.google.com/macros/s/X/exec" } }] });
     return res(200, {});
   }) as unknown as typeof fetch;
-  const r = await registerScript({ token: "t", sheetId: SHEET, title: "x", code: "function a(){}" }, f);
-  assert.equal(r.created, true); assert.equal(r.scriptId, SCRIPT);
-  assert.match(calls[0].b!, new RegExp(SHEET));
-  const put = JSON.parse(calls[1].b!);
-  assert.deepEqual(put.files.map((x: { name: string }) => x.name), ["appsscript", OUR_FILE]);
+  const r = await registerScript(base, f);
+  assert.equal(r.created, true); assert.equal(r.deploymentId, DEP);
+  assert.equal(r.webAppUrl, "https://script.google.com/macros/s/X/exec");
+  const put = JSON.parse(calls.find((c) => c.m === "PUT")!.b!);
+  assert.deepEqual(put.files.map((x: { name: string }) => x.name), ["appsscript", OUR_FILE, RUNNER_FILE]);
+  assert.deepEqual(JSON.parse(put.files[0].source).webapp, { access: "MYSELF", executeAs: "USER_DEPLOYING" });
+  assert.deepEqual(calls.map((c) => c.m + " " + c.u.split("/projects")[1]), ["POST ", `PUT /${SCRIPT}/content`, `POST /${SCRIPT}/versions`, `POST /${SCRIPT}/deployments`]);
 });
 
-test("재등록: 다른 파일은 보존하고 우리 파일만 교체, 다른 시트 프로젝트는 거부", async () => {
-  let put: { files: { name: string; source: string }[] } | null = null;
+test("재등록: 다른 파일·매니페스트 보존, 같은 배포 갱신(URL 유지), 다른 시트 거부", async () => {
+  const calls: { m: string; u: string; b?: string }[] = [];
   const mk = (parent: string) => (async (u: string, i: RequestInit = {}) => {
-    if (i.method === "PUT") { put = JSON.parse(i.body as string); return res(200, {}); }
-    if (u.endsWith("/content")) return res(200, { files: [
+    const m = i.method ?? "GET"; calls.push({ m, u, b: i.body as string });
+    if (m === "GET" && u.endsWith("/content")) return res(200, { files: [
       { name: "appsscript", type: "JSON", source: "{\"timeZone\":\"Asia/Tokyo\"}" },
       { name: "내코드", type: "SERVER_JS", source: "function mine(){}" },
-      { name: OUR_FILE, type: "SERVER_JS", source: "old" } ] });
-    return res(200, { parentId: parent });
+      { name: OUR_FILE, type: "SERVER_JS", source: "old" },
+      { name: RUNNER_FILE, type: "SERVER_JS", source: "old runner" } ] });
+    if (u.endsWith("/versions")) return res(200, { versionNumber: 2 });
+    if (m === "PUT" && u.includes("/deployments/")) return res(200, { deploymentId: DEP, entryPoints: [{ entryPointType: "WEB_APP", webApp: { url: "U" } }] });
+    if (m === "GET") return res(200, { parentId: parent });
+    return res(200, {});
   }) as unknown as typeof fetch;
-  const r = await registerScript({ token: "t", sheetId: SHEET, title: "x", code: "function b(){}", scriptId: SCRIPT }, mk(SHEET));
-  assert.equal(r.created, false);
-  assert.deepEqual(put!.files.map((x) => x.name), ["appsscript", "내코드", OUR_FILE]);
-  assert.equal(put!.files[0].source, "{\"timeZone\":\"Asia/Tokyo\"}");
-  assert.equal(put!.files[2].source, "function b(){}");
-  await assert.rejects(registerScript({ token: "t", sheetId: SHEET, title: "x", code: "function b(){}", scriptId: SCRIPT }, mk("다른시트ID_____________")), /다른 시트/);
+  const r = await registerScript({ ...base, code: "function b(){}", entry: "b", scriptId: SCRIPT, deploymentId: DEP }, mk(SHEET));
+  assert.equal(r.created, false); assert.equal(r.webAppUrl, "U");
+  const put = JSON.parse(calls.find((c) => c.m === "PUT" && c.u.endsWith("/content"))!.b!);
+  assert.deepEqual(put.files.map((x: { name: string }) => x.name), ["appsscript", "내코드", OUR_FILE, RUNNER_FILE]);
+  assert.equal(JSON.parse(put.files[0].source).timeZone, "Asia/Tokyo");
+  assert.ok(calls.some((c) => c.m === "PUT" && c.u.endsWith(`/deployments/${DEP}`)));
+  await assert.rejects(registerScript({ ...base, scriptId: SCRIPT }, mk("다른시트ID_____________")), /다른 시트/);
+});
+
+test("사용자 코드에 doGet이 있으면 실행 URL은 만들지 않음", async () => {
+  const calls: string[] = [];
+  const f = (async (u: string, i: RequestInit = {}) => { calls.push((i.method ?? "GET") + " " + u); return u.endsWith("/projects") ? res(200, { scriptId: SCRIPT }) : res(200, {}); }) as unknown as typeof fetch;
+  const r = await registerScript({ ...base, code: "function a(){} function doGet(){}" }, f);
+  assert.equal(r.webAppUrl, undefined); assert.equal(r.notes.length, 1);
+  assert.ok(!calls.some((c) => c.includes("/deployments")));
 });
 
 test("구글 오류는 한국어로", async () => {
   const f = (async () => res(403, { error: { message: "User has not enabled the Apps Script API." } })) as unknown as typeof fetch;
-  await assert.rejects(registerScript({ token: "t", sheetId: SHEET, title: "x", code: "function a(){}" }, f), /Apps Script API 설정이 꺼져/);
+  await assert.rejects(registerScript(base, f), /Apps Script API 설정이 꺼져/);
 });

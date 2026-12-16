@@ -6,7 +6,10 @@ export const MAX_VERSIONS = 50; // 버전이 이보다 많으면 가장 오래�
 export const MAX_CODE = 200_000; // 한 버전 코드 최대 글자 수
 
 export type Version = { v: number; savedAt: string; note: string; code: string };
-export type Registration = { sheetId: string; sheetName: string; scriptId: string; registeredAt: string; version: number };
+export type Registration = {
+  sheetId: string; sheetName: string; scriptId: string; registeredAt: string; version: number;
+  entry?: string; deploymentId?: string; webAppUrl?: string; menu?: boolean;
+};
 export type ScriptDoc = {
   id: string;
   name: string;

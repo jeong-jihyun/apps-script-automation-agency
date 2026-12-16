@@ -3,6 +3,7 @@ export const SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
   "https://www.googleapis.com/auth/drive.file", // 이 앱이 만든 파일만 접근
   "https://www.googleapis.com/auth/script.projects", // 스크립트 등록(5단계)
+  "https://www.googleapis.com/auth/script.deployments", // 나만 여는 실행 URL 배포
 ];
 
 const CID_KEY = "gas.clientId";
