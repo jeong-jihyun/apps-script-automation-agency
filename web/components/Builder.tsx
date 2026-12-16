@@ -9,7 +9,11 @@ import type { Cell, Grid, MockResult } from "@/lib/mockGas";
 const TIMEOUT_MS = 3000;
 
 function cellText(v: Cell) {
-  if (v instanceof Date) return v.toLocaleString("ko-KR");
+  if (v instanceof Date) {
+    const p = (n: number) => String(n).padStart(2, "0");
+    const d = `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
+    return v.getHours() || v.getMinutes() ? `${d} ${p(v.getHours())}:${p(v.getMinutes())}` : d;
+  }
   return String(v ?? "");
 }
 function gridToCsv(g: Grid) {

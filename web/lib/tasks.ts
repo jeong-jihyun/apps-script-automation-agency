@@ -1,4 +1,4 @@
-// 자동화 작업 목록. Python 도구(gasagency/core.py)의 4종을 웹용으로 옮긴 것.
+// 자동화 작업 목록. 앞의 4종은 Python 도구(gasagency/core.py)에서 옮긴 것, 뒤의 4종은 6단계에서 추가.
 export type Scope = { url: string; label: string };
 
 export type Task = {
@@ -66,6 +66,52 @@ export const TASKS: Task[] = [
       s("https://www.googleapis.com/auth/script.scriptapp"),
     ],
     caution: ["설문지 응답이 연결된 스프레드시트에 붙여넣어야 합니다.", "처음 한 번 installFormTrigger를 실행해 예약을 걸어야 합니다."],
+  },
+  {
+    id: "move_rows",
+    name: "조건 맞는 행 옮기기",
+    icon: "📦",
+    summary: "상태가 「완료」인 행처럼 조건에 맞는 행을 다른 시트로 옮깁니다.",
+    example: "할 일 목록에서 완료된 일을 '보관' 시트로 옮기기",
+    scopes: [s("https://www.googleapis.com/auth/spreadsheets")],
+    caution: ["행을 옮긴 뒤 원본에서 지웁니다. 사본에서 먼저 시험하세요."],
+  },
+  {
+    id: "deadline_mail",
+    name: "마감일 알림 메일",
+    icon: "⏳",
+    summary: "마감일 열을 보고 오늘·내일 마감인 항목을 메일로 알려 줍니다.",
+    example: "내일 마감인 일을 매일 아침 9시에 메일로 받기",
+    scopes: [
+      s("https://www.googleapis.com/auth/spreadsheets"),
+      s("https://www.googleapis.com/auth/script.send_mail"),
+      s("https://www.googleapis.com/auth/script.scriptapp"),
+    ],
+    caution: ["처음에는 시험 모드로 결과를 확인하세요.", "매일 받으려면 예약 함수를 한 번 실행해야 합니다."],
+  },
+  {
+    id: "backup",
+    name: "시트 정기 백업",
+    icon: "🗂️",
+    summary: "시트를 날짜별 복사본 탭으로 남기고, 오래된 백업은 정한 개수만 남깁니다.",
+    example: "주문 시트를 매일 밤 백업하고 최근 7개만 보관",
+    scopes: [
+      s("https://www.googleapis.com/auth/spreadsheets"),
+      s("https://www.googleapis.com/auth/script.scriptapp"),
+    ],
+    caution: ["같은 파일 안에 탭으로 쌓입니다. 보관 개수를 너무 크게 하지 마세요."],
+  },
+  {
+    id: "mail_merge",
+    name: "행마다 맞춤 메일",
+    icon: "💌",
+    summary: "행의 이름·상품 같은 값을 넣어 사람마다 다른 메일을 보내고 '발송됨'을 표시합니다.",
+    example: "고객 명단에 주문 발송 안내 메일 보내기",
+    scopes: [
+      s("https://www.googleapis.com/auth/spreadsheets"),
+      s("https://www.googleapis.com/auth/script.send_mail"),
+    ],
+    caution: ["받는 사람 주소를 꼭 확인하세요.", "계정마다 하루 발송 한도가 있습니다."],
   },
 ];
 

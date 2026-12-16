@@ -90,4 +90,8 @@ export const DEFAULT_ENTRY: Record<string, string> = {
   summary_mail: "sendSummary",
   daily_trigger: "installDailyTrigger",
   form_to_sheet: "installFormTrigger",
+  move_rows: "moveRows",
+  deadline_mail: "sendDeadlineReminders",
+  backup: "backupNow",
+  mail_merge: "sendMailMerge",
 };

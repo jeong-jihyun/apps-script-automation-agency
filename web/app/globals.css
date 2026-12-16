@@ -77,7 +77,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .foot p { margin: 4px 0; }
 
 /* 2단계: 코드 만들기 */
-.builder { display: grid; gap: var(--gap); margin-top: var(--gap); }
+.builder { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); margin-top: var(--gap); }
+.builder > * { min-width: 0; }
 .builder .panel { margin-top: 0; }
 .num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 13px; margin-right: 6px; vertical-align: 1px; }
 .small { font-size: 13px; margin-top: 8px; }

@@ -70,3 +70,43 @@ test("위험 코드 경고", () => {
   const c = checkSyntax("function f(){ ScriptApp.getProjectTriggers().forEach(function(t){ ScriptApp.deleteTrigger(t); }); }");
   assert.ok(c.warnings.some((w) => /모든 트리거/.test(w)));
 });
+
+test("move_rows: 완료 행 2개를 보관 시트로 옮기고 제목 줄 복사", () => {
+  const g = GENERATORS.move_rows; const s = g.sample(g.defaults);
+  const r = runMock({ code: g.generate(g.defaults), entry: s.entry, sheets: s.sheets });
+  assert.ok(r.ok, r.error);
+  assert.equal(r.sheets["할일"].length, 3);
+  assert.equal(r.sheets["보관"].length, 3);
+  assert.equal(r.sheets["보관"][0][0], "할 일");
+});
+
+test("deadline_mail: 마감 2건 찾음, 시험 모드는 발송 0, 끄면 1통, 예약 함수 포함", () => {
+  const g = GENERATORS.deadline_mail; const s = g.sample(g.defaults);
+  const r1 = runMock({ code: g.generate(g.defaults), entry: s.entry, sheets: s.sheets });
+  assert.ok(r1.ok, r1.error); assert.equal(r1.mails.length, 0); assert.match(r1.logs.join(), /마감 2건/);
+  const r2 = runMock({ code: g.generate({ ...g.defaults, dryRun: false }), entry: s.entry, sheets: s.sheets });
+  assert.equal(r2.mails.length, 1); assert.match(r2.mails[0].body, /견적서 보내기/);
+  const r3 = runMock({ code: g.generate(g.defaults), entry: "installSendDeadlineRemindersTrigger", sheets: s.sheets, triggers: [{ id: "1", handler: "other", kind: "", detail: "" }] });
+  assert.deepEqual(r3.triggers.map((t) => t.handler).sort(), ["other", "sendDeadlineReminders"]);
+});
+
+test("backup: 백업 1개 추가 후 보관 개수만 남김(이 도구 백업 이름만)", () => {
+  const g = GENERATORS.backup; const s = g.sample(g.defaults);
+  const r = runMock({ code: g.generate(g.defaults), entry: s.entry, sheets: { ...s.sheets, 다른시트: [["x"]] } });
+  assert.ok(r.ok, r.error);
+  const names = Object.keys(r.sheets);
+  assert.equal(names.filter((n) => n.startsWith("주문_백업_")).length, 7);
+  assert.ok(names.includes("다른시트") && names.includes("주문"));
+  assert.ok(!names.includes("주문_백업_20261201_230000"));
+});
+
+test("mail_merge: 미발송·주소 있는 2명만, 시험 모드는 표시 안 함, 끄면 발송·표시", () => {
+  const g = GENERATORS.mail_merge; const s = g.sample(g.defaults);
+  const r1 = runMock({ code: g.generate(g.defaults), entry: s.entry, sheets: s.sheets });
+  assert.ok(r1.ok, r1.error); assert.equal(r1.mails.length, 0); assert.match(r1.logs.join(), /보낼 메일 2건/);
+  assert.match(r1.logs.join(), /김하나님, 주문하신 원두 200g/);
+  const r2 = runMock({ code: g.generate({ ...g.defaults, dryRun: false }), entry: s.entry, sheets: s.sheets });
+  assert.deepEqual(r2.mails.map((m) => m.to), ["hana@example.com", "sena@example.com"]);
+  assert.match(String(r2.sheets["고객"][1][3]), /^발송됨 /);
+  assert.equal(r2.sheets["고객"][4][3], "");
+});
