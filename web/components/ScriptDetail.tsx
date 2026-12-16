@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import RequireOwner from "./RequireOwner";
 import CodeEditor from "./CodeEditor";
+import RegisterPanel from "./RegisterPanel";
 import { ScriptStore, diffLines, gsFileName, type ScriptDoc, type Version } from "@/lib/scriptStore";
 import { getTask } from "@/lib/tasks";
 
@@ -65,7 +66,7 @@ function Detail() {
   });
   const rename = () => act(async () => { const d = await ss!.rename(doc.id, name); setDoc(d); setRenaming(false); });
   const remove = () => act(async () => {
-    if (!confirm(`「${doc.name}」을(를) 삭제할까요? 드라이브 휴지통으로 이동합니다.`)) return;
+    if (!confirm(`「${doc.name}」을(를) 삭제할까요? 드라이브 휴지통으로 이동합니다.${doc.registrations.length ? "\n시트에 이미 등록한 스크립트는 지워지지 않습니다(구글 편집기에서 직접 관리)." : ""}`)) return;
     await ss!.remove(doc.id); router.push("/scripts");
   });
 
@@ -122,12 +123,7 @@ function Detail() {
           )}
         </section>
 
-        <section className="panel">
-          <h2>등록 상태</h2>
-          {doc.registrations.length === 0 ? <p className="muted">아직 시트에 등록하지 않았습니다. (시트 등록은 5단계에서 열립니다)</p> : (
-            <ul className="plain">{doc.registrations.map((r) => <li key={r.sheetId}><span className="tag">v{r.version}</span> {r.sheetName} · {when(r.registeredAt)}</li>)}</ul>
-          )}
-        </section>
+        <RegisterPanel doc={doc} dirty={dirty} onDoc={setDoc} />
 
         <section className="panel">
           <button className="btn btn-danger" onClick={remove} disabled={busy}>이 스크립트 삭제</button>

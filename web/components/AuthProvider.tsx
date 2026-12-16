@@ -20,6 +20,7 @@ type Ctx = {
   otpReady: boolean;
   passUntil: number | null;
   verifyOtp: (code: string) => Promise<string | null>;
+  clearPass: () => void;
 };
 
 const AuthCtx = createContext<Ctx | null>(null);
@@ -84,7 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signOut(token); setToken(null); setPassUntil(null);
   }, [token]);
 
-  return <AuthCtx.Provider value={{ ready, token, email, busy, error, login, logout, api, store, allowed, otpReady, passUntil, verifyOtp }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ ready, token, email, busy, error, login, logout, api, store, allowed, otpReady, passUntil, verifyOtp, clearPass: () => setPassUntil(null) }}>{children}</AuthCtx.Provider>;
 }
 
 export function useAuth() {

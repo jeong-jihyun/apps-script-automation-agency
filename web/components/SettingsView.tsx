@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ScriptStore, type IndexItem } from "@/lib/scriptStore";
 import { useAuth } from "./AuthProvider";
 import { checkScriptApi, getClientId, isValidClientId, missingScopes, setLocalClientId, sheetIdFromUrl, type ApiStatus, type ClientIdInfo } from "@/lib/google";
 import { emptySettings, SETTINGS_FILE, type Settings } from "@/lib/driveStore";
@@ -189,16 +191,31 @@ function OtpPanel() {
   );
 }
 
+function RegisteredPanel() {
+  const { store, allowed } = useAuth();
+  const [items, setItems] = useState<IndexItem[] | null>(null);
+  useEffect(() => { if (store) new ScriptStore(store).list().then((l) => setItems(l.filter((i) => i.registered > 0))).catch(() => setItems([])); }, [store]);
+  if (allowed !== true) return null;
+  return (
+    <section className="panel">
+      <h2>등록한 스크립트</h2>
+      {items === null ? <p className="muted">불러오는 중…</p> : items.length === 0 ? <p className="muted">아직 시트에 등록한 스크립트가 없습니다. 내 스크립트에서 등록할 수 있습니다.</p> : (
+        <ul className="plain sheet-list">
+          {items.map((i) => <li key={i.id}><Link className="link" href={`/scripts/edit?id=${i.id}`}>{i.name}</Link><span className="tag">시트 {i.registered}곳</span></li>)}
+        </ul>
+      )}
+      <p className="muted small">스크립트 ID·등록 시각·버전은 드라이브의 스크립트 파일에 함께 보관됩니다.</p>
+    </section>
+  );
+}
+
 export default function SettingsView() {
   return (
     <div className="builder">
       <ClientIdPanel />
       <ConnectionPanel />
       <OtpPanel />
-      <section className="panel soon">
-        <h2>등록한 스크립트</h2>
-        <p className="muted">시트에 등록한 스크립트 ID·등록 시각은 5단계에서 이곳과 드라이브에 함께 표시됩니다.</p>
-      </section>
+      <RegisteredPanel />
     </div>
   );
 }
