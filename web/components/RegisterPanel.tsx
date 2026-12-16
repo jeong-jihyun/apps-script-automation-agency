@@ -53,6 +53,25 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
     if (!t) { setMsg({ ok: false, text: "시트를 고르거나 구글 시트·문서·슬라이드·설문지 주소를 붙여넣어 주세요." }); return; }
     pickTarget(t.kind, t.id, s?.name);
   }
+  // 붙일 파일을 직접 만들 필요 없이, 내 드라이브에 새로 만들어 바로 등록 확인으로 넘어간다.
+  async function createAndPick() {
+    if (!store) return;
+    const kind: TargetKind = hint && hint !== "standalone" ? hint : "sheet";
+    setBusy(true); setMsg(null);
+    try {
+      const name = `${doc.name} (자동 생성 ${KIND_LABEL[kind]})`;
+      const f = await store.createGoogleFile(kind as "sheet" | "doc" | "slides" | "form", name);
+      if (kind === "sheet" && settings) {
+        const next = { ...settings, sheets: [...settings.sheets, { name: f.name, id: f.id, url: openFileUrl("sheet", f.id) }], updatedAt: new Date().toISOString() };
+        await store.writeJson(SETTINGS_FILE, next).catch(() => undefined);
+        setSettings(next);
+      }
+      pickTarget(kind, f.id, f.name);
+      setMsg({ ok: true, text: `내 드라이브 「시트 자동화 도우미」 폴더에 ${KIND_LABEL[kind]} 「${f.name}」을(를) 만들었습니다. 아래에서 인증 앱 6자리를 넣고 등록하세요.` });
+    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    finally { setBusy(false); }
+  }
+
   function pickTarget(kind: TargetKind, id: string, name?: string) {
     const prev = doc.registrations.find((r) => r.sheetId === id);
     setTarget({ sheetId: id, kind, sheetName: name ?? prev?.sheetName ?? (kind === "standalone" ? "단독 스크립트" : `직접 입력한 ${KIND_LABEL[kind]}`), scriptId: prev?.scriptId, deploymentId: prev?.deploymentId });
@@ -116,6 +135,15 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
       {!target ? (
         <>
           <h3 className="sub">새로 등록</h3>
+          {hint !== "standalone" && (
+            <div className="auto-create">
+              <button className="btn btn-primary" onClick={createAndPick} disabled={busy}>
+                {busy ? "만드는 중…" : `✨ 새 ${KIND_LABEL[hint ?? "sheet"]} 자동으로 만들어 등록`}
+              </button>
+              <p className="muted small">추천: 붙일 파일을 직접 만들거나 주소를 복사할 필요가 없습니다. 내 드라이브 「시트 자동화 도우미」 폴더에 만들어집니다.</p>
+            </div>
+          )}
+          <p className="muted small">또는 이미 있는 파일에 붙이기:</p>
           {settings && settings.sheets.length > 0 && (
             <label className="fld"><span className="fld-label">자주 쓰는 시트</span>
               <select value={pick} onChange={(e) => { setPick(e.target.value); setUrl(""); }}>

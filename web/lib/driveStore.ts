@@ -50,6 +50,17 @@ export class DriveStore implements JsonStore {
     try { return JSON.parse(text) as T; } catch { throw new Error(`드라이브의 ${name} 파일 내용이 손상되었습니다.`); }
   }
 
+  /** 「시트 자동화 도우미」 폴더에 빈 구글 시트·문서·슬라이드·설문지를 새로 만든다(등록할 곳 자동 생성). */
+  async createGoogleFile(kind: "sheet" | "doc" | "slides" | "form", name: string): Promise<{ id: string; name: string }> {
+    const MIME = { sheet: "spreadsheet", doc: "document", slides: "presentation", form: "form" } as const;
+    const f = await this.ensureFolder();
+    return this.api<{ id: string; name: string }>(`${DRIVE}?fields=id,name`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name.slice(0, 100), mimeType: `application/vnd.google-apps.${MIME[kind]}`, parents: [f.id] }),
+    });
+  }
+
   /** 파일을 드라이브 휴지통으로 보낸다(30일 안에 드라이브에서 되살릴 수 있음). */
   async remove(name: string): Promise<void> {
     const id = await this.findId(name);

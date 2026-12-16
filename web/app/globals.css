@@ -198,3 +198,5 @@ ul.msg { padding: 10px 12px 10px 30px; }
 .md-nested { margin-left: 16px; list-style: circle; }
 .md code, .tags code, .plain code { background: var(--surface); padding: 1px 5px; border-radius: 5px; font-size: .92em; }
 @media (max-width: 420px) { .brand span:last-child { display: none; } }
+.auto-create { padding: 12px 14px; border: 1px solid var(--teal); background: var(--teal-soft); border-radius: 12px; margin-bottom: 8px; }
+.auto-create .small { margin-bottom: 0; }
