@@ -29,7 +29,7 @@ export const TASKS: Task[] = [
     summary: "같은 값이 여러 번 들어간 행을 찾아 하나만 남깁니다.",
     example: "고객 명단에서 같은 전화번호가 두 번 들어간 줄 정리",
     scopes: [s("https://www.googleapis.com/auth/spreadsheets")],
-    caution: ["시트 내용을 다시 쓰므로 실행 전에 사본을 만들어 두세요."],
+    caution: ["중복 행을 삭제합니다. 백업 시트 만들기를 켜 두거나 사본에서 먼저 시험하세요."],
   },
   {
     id: "summary_mail",
@@ -62,10 +62,10 @@ export const TASKS: Task[] = [
     summary: "구글 설문지에 응답이 들어오면 원하는 시트에 한 줄씩 정리합니다.",
     example: "신청서 응답을 '접수 목록' 시트에 날짜와 함께 기록",
     scopes: [
-      s("https://www.googleapis.com/auth/forms"),
       s("https://www.googleapis.com/auth/spreadsheets"),
+      s("https://www.googleapis.com/auth/script.scriptapp"),
     ],
-    caution: ["설치형 트리거(설문 제출 시) 설정이 따로 필요합니다."],
+    caution: ["설문지 응답이 연결된 스프레드시트에 붙여넣어야 합니다.", "처음 한 번 installFormTrigger를 실행해 예약을 걸어야 합니다."],
   },
 ];
 

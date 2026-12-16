@@ -75,3 +75,55 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 
 .foot { border-top: 1px solid var(--border); background: #fff; color: var(--muted); font-size: 13px; padding: 16px 0; }
 .foot p { margin: 4px 0; }
+
+/* 2단계: 코드 만들기 */
+.builder { display: grid; gap: var(--gap); margin-top: var(--gap); }
+.builder .panel { margin-top: 0; }
+.num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 13px; margin-right: 6px; vertical-align: 1px; }
+.small { font-size: 13px; margin-top: 8px; }
+.form { display: grid; gap: 12px; }
+@media (min-width: 720px) { .form { grid-template-columns: 1fr 1fr; } }
+.fld { display: flex; flex-direction: column; gap: 4px; }
+.fld-label { font-size: 14px; font-weight: 600; color: var(--navy); }
+.fld input[type="text"], .fld input[type="number"], .fld select, .csv {
+  font: inherit; font-size: 16px; padding: 10px 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--text); width: 100%;
+}
+.fld-bool { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 44px; }
+.fld-bool input { width: 20px; height: 20px; accent-color: var(--teal); }
+.fld-bool .help { flex-basis: 100%; }
+.fld-inline { flex: 1 1 200px; }
+.help { color: var(--muted); font-size: 13px; }
+.csv { font-family: ui-monospace, "D2Coding", Menlo, Consolas, monospace; font-size: 14px; min-height: 0; resize: vertical; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 12px 0; }
+.btn { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--navy); cursor: pointer; }
+.btn:hover { border-color: var(--teal); }
+.btn-primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+.btn-primary:hover { background: #12696a; }
+.btn:disabled { opacity: .5; cursor: default; }
+.link { font: inherit; background: none; border: 0; padding: 0; color: var(--teal); font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+.editor { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #0f1e29; height: 420px; }
+@media (min-width: 960px) { .editor { height: 520px; } }
+.gutter { flex: none; width: 44px; padding: 10px 0; overflow: hidden; background: #0b1720; color: #6b8091; text-align: right; user-select: none; }
+.gutter, .editor textarea { font-family: ui-monospace, "D2Coding", Menlo, Consolas, monospace; font-size: 13px; line-height: 21px; }
+.ln { padding-right: 8px; height: 21px; }
+.ln-err { background: var(--danger); color: #fff; }
+.editor textarea { flex: 1; min-width: 0; border: 0; outline: 0; resize: none; padding: 10px 12px; background: transparent; color: #e6edf3; white-space: pre; overflow: auto; tab-size: 2; }
+@media (max-width: 639px) { .gutter, .editor textarea { font-size: 16px; line-height: 21px; } .gutter { width: 36px; } }
+
+.msg { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); font-size: 14px; }
+.msg ul, ul.msg { margin: 6px 0 0; padding-left: 18px; }
+ul.msg { padding: 10px 12px 10px 30px; }
+.msg-ok { background: var(--teal-soft); color: #0f5a57; }
+.msg-err { background: #fdecea; color: var(--danger); }
+.msg-warn { background: var(--warn-soft); color: #7a4f10; }
+
+.result h3 { font-size: 15px; color: var(--navy); margin: 16px 0 6px; }
+.log, .mail pre { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; white-space: pre-wrap; word-break: break-all; }
+.mail { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px; display: grid; gap: 6px; }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+.tbl { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; white-space: nowrap; }
+.tbl th { background: var(--surface); color: var(--muted); font-weight: 500; width: 1%; }
+.tbl tr:last-child th, .tbl tr:last-child td { border-bottom: 0; }

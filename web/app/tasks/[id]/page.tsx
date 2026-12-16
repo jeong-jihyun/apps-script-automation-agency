@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TASKS, getTask } from "@/lib/tasks";
+import Builder from "@/components/Builder";
 
 export function generateStaticParams() {
   return TASKS.map((t) => ({ id: t.id }));
@@ -33,10 +34,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         </ul>
       </section>
 
-      <section className="panel soon">
-        <h2>코드 만들기</h2>
-        <p className="muted">설정 입력과 코드 생성은 2단계에서 열립니다.</p>
-      </section>
+      <Builder taskId={t.id} />
     </article>
   );
 }
