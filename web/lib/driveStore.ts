@@ -8,7 +8,14 @@ type FileRef = { id: string; name: string; webViewLink?: string; modifiedTime?: 
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
-export class DriveStore {
+/** 스크립트 보관 로직이 쓰는 최소 기능(시험에서 가짜로 바꿀 수 있게). */
+export interface JsonStore {
+  readJson<T>(name: string, fallback: T): Promise<T>;
+  writeJson(name: string, data: unknown): Promise<void>;
+  remove(name: string): Promise<void>;
+}
+
+export class DriveStore implements JsonStore {
   private folder: FileRef | null = null;
   private ids = new Map<string, string>();
   private api: Api;
@@ -41,6 +48,14 @@ export class DriveStore {
     if (!id) return fallback;
     const text = await this.api<string>(`${DRIVE}/${id}?alt=media`, {}, true);
     try { return JSON.parse(text) as T; } catch { throw new Error(`드라이브의 ${name} 파일 내용이 손상되었습니다.`); }
+  }
+
+  /** 파일을 드라이브 휴지통으로 보낸다(30일 안에 드라이브에서 되살릴 수 있음). */
+  async remove(name: string): Promise<void> {
+    const id = await this.findId(name);
+    if (!id) return;
+    await this.api(`${DRIVE}/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
+    this.ids.delete(name);
   }
 
   async writeJson(name: string, data: unknown): Promise<void> {

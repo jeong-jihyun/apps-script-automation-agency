@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GENERATORS, type Config } from "@/lib/generators";
 import { checkSyntax, type CheckResult } from "@/lib/syntax";
+import CodeEditor from "./CodeEditor";
+import SaveToMine from "./SaveToMine";
 import type { Cell, Grid, MockResult } from "@/lib/mockGas";
 
 const TIMEOUT_MS = 3000;
@@ -45,18 +47,15 @@ export default function Builder({ taskId }: { taskId: string }) {
   const [code, setCode] = useState(generated);
   const [edited, setEdited] = useState(false);
   const [check, setCheck] = useState<CheckResult | null>(null);
-  const [fmtMsg, setFmtMsg] = useState("");
-  const [copied, setCopied] = useState(false);
 
   const sample = useMemo(() => gen.sample(cfg), [cfg, gen]);
   const firstSheet = Object.keys(sample.sheets)[0];
   const [csv, setCsv] = useState(gridToCsv(sample.sheets[firstSheet]));
   const [entry, setEntry] = useState(sample.entry);
   const [run, setRun] = useState<MockResult | null>(null);
+  const [jump, setJump] = useState<{ line: number; n: number } | null>(null);
   const [running, setRunning] = useState(false);
   const workerRef = useRef<Worker | null>(null);
-  const gutterRef = useRef<HTMLDivElement>(null);
-  const taRef = useRef<HTMLTextAreaElement>(null);
 
   // 설정을 바꾸면(직접 고치지 않았을 때) 코드와 예제를 새로 만든다.
   useEffect(() => {
@@ -68,54 +67,17 @@ export default function Builder({ taskId }: { taskId: string }) {
   }, [sample, firstSheet]);
   useEffect(() => () => workerRef.current?.terminate(), []);
 
-  const lines = code.split("\n").length;
   const errLine = check && !check.ok ? check.line : run && !run.ok ? run.errorLine : undefined;
   const funcs = useMemo(() => checkSyntax(code).functions, [code]);
 
   const set = (k: string, v: string | number | boolean) => setCfg((c) => ({ ...c, [k]: v }));
 
-  function doCheck() {
-    setCheck(checkSyntax(code));
-    setFmtMsg("");
-  }
-  async function doFormat() {
-    setFmtMsg("정리하는 중…");
-    const { formatCode } = await import("@/lib/format");
-    const r = await formatCode(code);
-    if (r.ok) {
-      setCode(r.code);
-      setEdited(true);
-      setFmtMsg("코드 모양을 정리했습니다.");
-      setCheck(checkSyntax(r.code));
-    } else {
-      setFmtMsg(r.message + (r.line ? ` (${r.line}번째 줄)` : ""));
-      setCheck(checkSyntax(code));
-    }
-  }
   function resetCode() {
     setEdited(false);
     setCode(generated);
     setCheck(null);
-    setFmtMsg("");
   }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(code);
-    } catch {
-      taRef.current?.select();
-      document.execCommand("copy");
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  }
-  function jump(line: number) {
-    const ta = taRef.current;
-    if (!ta) return;
-    const pos = code.split("\n").slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
-    ta.focus();
-    ta.setSelectionRange(pos, pos);
-    ta.scrollTop = Math.max(0, (line - 4) * 21);
-  }
+  const jumpTo = (line: number) => setJump((j) => ({ line, n: (j?.n ?? 0) + 1 }));
   function doRun() {
     const c = checkSyntax(code);
     setCheck(c);
@@ -179,49 +141,13 @@ export default function Builder({ taskId }: { taskId: string }) {
 
       <section className="panel">
         <h2><span className="num">2</span> 코드 확인·수정</h2>
-        <div className="toolbar">
-          <button className="btn" onClick={doCheck}>구문 검사</button>
-          <button className="btn" onClick={doFormat}>코드 정렬</button>
-          <button className="btn btn-primary" onClick={copy} disabled={!code}>{copied ? "복사됨 ✓" : "코드 복사"}</button>
-        </div>
-        <div className="editor">
-          <div className="gutter" ref={gutterRef} aria-hidden>
-            {Array.from({ length: lines }, (_, i) => (
-              <div key={i} className={errLine === i + 1 ? "ln ln-err" : "ln"}>{i + 1}</div>
-            ))}
-          </div>
-          <textarea
-            ref={taRef}
-            value={code}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoCorrect="off"
-            aria-label="앱스 스크립트 코드"
-            onScroll={(e) => { if (gutterRef.current) gutterRef.current.scrollTop = e.currentTarget.scrollTop; }}
-            onChange={(e) => { setCode(e.target.value); setEdited(true); setCheck(null); }}
-            onKeyDown={(e) => {
-              if (e.key === "Tab") {
-                e.preventDefault();
-                const t = e.currentTarget, s = t.selectionStart, en = t.selectionEnd;
-                const v = code.slice(0, s) + "  " + code.slice(en);
-                setCode(v); setEdited(true);
-                requestAnimationFrame(() => t.setSelectionRange(s + 2, s + 2));
-              }
-            }}
-          />
-        </div>
-        {fmtMsg && <p className="msg">{fmtMsg}</p>}
-        {check && (check.ok ? (
-          <div className="msg msg-ok" role="status">
-            <b>구문 오류 없음</b> · 함수 {check.functions.length}개: {check.functions.join(", ") || "없음"}
-            {check.warnings.length > 0 && <ul>{check.warnings.map((w) => <li key={w}>⚠ {w}</li>)}</ul>}
-          </div>
-        ) : (
-          <div className="msg msg-err" role="alert">
-            <b>구문 오류</b>{check.line ? ` · ${check.line}번째 줄 ${check.column}번째 칸` : ""}: {check.message}
-            {check.line && <> <button className="link" onClick={() => jump(check.line!)}>해당 줄로 이동</button></>}
-          </div>
-        ))}
+        <CodeEditor
+          value={code}
+          onChange={(v) => { setCode(v); setEdited(true); setCheck(null); }}
+          errorLine={errLine}
+          jump={jump}
+          extra={<SaveToMine taskId={taskId} config={cfg} code={code} />}
+        />
         <p className="muted small">구문 검사는 문법만 봅니다. 시트 이름이 맞는지, 권한이 있는지는 실제 구글 환경에서만 확인할 수 있습니다.</p>
       </section>
 
@@ -241,6 +167,9 @@ export default function Builder({ taskId }: { taskId: string }) {
           </label>
           <button className="btn btn-primary" onClick={doRun} disabled={running || !code}>{running ? "실행 중…" : "모의 실행"}</button>
         </div>
+        {check && !check.ok && (
+          <p className="msg msg-err" role="alert"><b>구문 오류</b>{check.line ? ` · ${check.line}번째 줄` : ""}: {check.message} — 고친 뒤 다시 실행하세요.</p>
+        )}
         {sample.event !== undefined && entry === sample.entry && (
           <p className="muted small">설문 응답 예시: {JSON.stringify((sample.event as { namedValues: unknown }).namedValues)}</p>
         )}
@@ -252,7 +181,7 @@ export default function Builder({ taskId }: { taskId: string }) {
             ) : (
               <p className="msg msg-err" role="alert">
                 <b>실행 중 오류</b>{run.errorLine ? ` · ${run.errorLine}번째 줄` : ""}: {run.error}
-                {run.errorLine && <> <button className="link" onClick={() => jump(run.errorLine!)}>해당 줄로 이동</button></>}
+                {run.errorLine && <> <button className="link" onClick={() => jumpTo(run.errorLine!)}>해당 줄로 이동</button></>}
               </p>
             )}
             {run.logs.length > 0 && (

@@ -23,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </Link>
             <nav className="nav">
               <Link href="/#tasks">작업</Link>
+              <Link href="/scripts">내 스크립트</Link>
               <Link href="/settings">설정</Link>
               <HeaderAuth />
             </nav>
