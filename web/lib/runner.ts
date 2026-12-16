@@ -2,10 +2,11 @@
 // 실행 URL은 열자마자 실행하지 않고 [▶ 실행] 버튼을 한 번 더 눌러야 실행된다(실수 방지).
 export const RUNNER_FILE = "시트자동화도우미_실행";
 
-export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string; needsSheet?: boolean; keys?: string[]; selfKeys?: string[] };
+export type CodeInfo = { params: string[]; tabs: string[]; createdTabs: string[]; selection: boolean; services: string[]; mail: boolean };
+export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string; needsSheet?: boolean; keys?: string[]; selfKeys?: string[]; info?: CodeInfo };
 const UI_APP: Record<string, string> = { sheet: "SpreadsheetApp", doc: "DocumentApp", slides: "SlidesApp", form: "FormApp" };
 
-export function buildRunner({ entry, web, menu, ui = "sheet", needsSheet = false, keys = [], selfKeys = [] }: RunnerOpts): string {
+export function buildRunner({ entry, web, menu, ui = "sheet", needsSheet = false, keys = [], selfKeys = [], info = { params: [], tabs: [], createdTabs: [], selection: false, services: [], mail: false } }: RunnerOpts): string {
   const app = UI_APP[ui] ?? "SpreadsheetApp";
   const parts: string[] = [`/**
  * 시트 자동화 도우미가 만든 실행 도우미입니다. 재등록할 때 이 파일은 다시 덮어씁니다.
@@ -17,6 +18,67 @@ var SAH_NEEDS_SHEET = ${needsSheet || ui === "sheet" ? "true" : "false"}; // 코
 
 var SAH_KEYS = ${JSON.stringify(keys)}; // 코드가 읽는 스크립트 속성(설정값) 이름
 var SAH_SELF_KEYS = ${JSON.stringify(selfKeys)}; // 그중 코드가 스스로 저장하는 값
+var SAH_INFO = ${JSON.stringify(info)}; // 코드 분석: 입력값·탭·선택 칸·쓰는 서비스
+
+// ---- 실행 전후 비교(적용되는 위치): 시트 탭별 줄·칸 수, 보낸 메일 수 ----
+function sahSnapshot_() {
+  var snap = { tabs: null, mail: null };
+  if (SAH_NEEDS_SHEET || SAH_INFO.services.indexOf('시트') >= 0) {
+    try {
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      if (ss) {
+        snap.tabs = {};
+        ss.getSheets().forEach(function (s) { snap.tabs[s.getName()] = [s.getLastRow(), s.getLastColumn()]; });
+      }
+    } catch (e) { snap.tabs = null; }
+  }
+  if (SAH_INFO.mail) { try { snap.mail = MailApp.getRemainingDailyQuota(); } catch (e) { snap.mail = null; } }
+  return snap;
+}
+function sahDiff_(a, b) {
+  var out = [];
+  if (a.tabs && b.tabs) {
+    Object.keys(b.tabs).forEach(function (n) {
+      if (!a.tabs[n]) { out.push('새 탭 「' + n + '」 생김 (' + b.tabs[n][0] + '줄)'); return; }
+      var x = a.tabs[n], y = b.tabs[n];
+      if (x[0] !== y[0] || x[1] !== y[1]) out.push('「' + n + '」 탭: ' + x[0] + '줄 ' + x[1] + '칸 → ' + y[0] + '줄 ' + y[1] + '칸');
+    });
+    Object.keys(a.tabs).forEach(function (n) { if (!b.tabs[n]) out.push('「' + n + '」 탭 지워짐'); });
+  }
+  if (a.mail !== null && b.mail !== null && a.mail > b.mail) out.push('메일 ' + (a.mail - b.mail) + '통 보냄 (오늘 남은 발송 ' + b.mail + '통)');
+  return out;
+}
+function sahValue_(v) {
+  if (v === undefined || v === null || v === '') return '';
+  if (v instanceof Date) return v.toLocaleString();
+  if (typeof v === 'object') { try { return JSON.stringify(v, null, 2).slice(0, 3000); } catch (e) { return String(v); } }
+  return String(v).slice(0, 3000);
+}
+function sahRow_(label, value, ok) {
+  var color = ok === false ? '#B42318' : ok === true ? '#167C78' : '#1F2933';
+  return '<tr><th style="text-align:left;vertical-align:top;padding:6px 10px 6px 0;color:#5B6B77;font-weight:normal;white-space:nowrap">' + sahEsc_(label) +
+    '</th><td style="padding:6px 0;color:' + color + '">' + value + '</td></tr>';
+}
+function sahNeedsHtml_(ss) {
+  var rows = '';
+  var keys = sahPropStatus().filter(function (x) { return !x.self; });
+  rows += sahRow_('설정값', keys.length ? keys.map(function (k) { return sahEsc_(k.key) + ' ' + (k.set ? '✅ 있음' : '❌ 없음'); }).join('<br>') : '없음', keys.length ? keys.every(function (k) { return k.set; }) : undefined);
+  var tabs = SAH_INFO.tabs.filter(function (t) { return SAH_INFO.createdTabs.indexOf(t) < 0; });
+  rows += sahRow_('필요한 탭', tabs.length ? tabs.map(function (t) { var has = ss && ss.getSheetByName(t); return '「' + sahEsc_(t) + '」 ' + (has ? '✅ 있음' : '❌ 없음'); }).join('<br>') : '없음',
+    tabs.length ? tabs.every(function (t) { return ss && ss.getSheetByName(t); }) : undefined);
+  rows += sahRow_('선택한 칸', SAH_INFO.selection ? '필요 — 실행 URL에는 선택한 칸이 없습니다. PC에서 「자동화」 메뉴로 실행하세요.' : '없음', SAH_INFO.selection ? false : undefined);
+  rows += sahRow_('함수 입력값', SAH_INFO.params.length ? sahEsc_(SAH_INFO.params.join(', ')) + ' — 실행 URL로는 넣을 수 없어 비어 있는 채로 실행됩니다.' : '없음');
+  return '<h3 style="margin:16px 0 4px;color:#172B3A">📥 요청되는 값</h3><table style="border-collapse:collapse;font-size:15px">' + rows + '</table>';
+}
+function sahWhereHtml_(ss, sheetName) {
+  var items = [];
+  if (SAH_INFO.services.indexOf('시트') >= 0 || SAH_NEEDS_SHEET) {
+    items.push('시트 ' + (ss ? '「' + sahEsc_(ss.getName()) + '」' : '(연결 안 됨)') + (sheetName ? ' · 「' + sahEsc_(sheetName) + '」 탭' : ''));
+    if (SAH_INFO.tabs.length) items.push('탭: ' + SAH_INFO.tabs.map(function (t) { return '「' + sahEsc_(t) + '」' + (SAH_INFO.createdTabs.indexOf(t) >= 0 ? '(없으면 새로 만듦)' : ''); }).join(', '));
+  }
+  SAH_INFO.services.forEach(function (sv) { if (sv !== '시트') items.push(sahEsc_(sv)); });
+  return '<h3 style="margin:16px 0 4px;color:#172B3A">📍 적용되는 위치</h3>' + (items.length ? '<ul style="margin:0;padding-left:20px">' + items.map(function (i) { return '<li>' + i + '</li>'; }).join('') + '</ul>' : '<p>없음 (파일을 바꾸지 않는 코드)</p>');
+}
 
 // ---- 설정값(스크립트 속성) 넣기: 값은 구글 안에서만 저장되고, 화면에는 '설정됨'만 보입니다 ----
 function sahPropStatus() {
@@ -78,9 +140,11 @@ function sahRun_(sheetName) {
   var fn = globalThis[SAH_ENTRY];
   if (typeof fn !== 'function') throw new Error('실행할 함수를 찾을 수 없습니다: ' + SAH_ENTRY);
   Logger.clear();
+  var before = sahSnapshot_();
   var started = Date.now();
-  fn();
-  return { log: Logger.getLog(), ms: Date.now() - started };
+  var value = fn();
+  var ms = Date.now() - started;
+  return { log: Logger.getLog(), ms: ms, value: sahValue_(value), changes: sahDiff_(before, sahSnapshot_()) };
 }
 
 function sahHint_(msg) {
@@ -133,19 +197,28 @@ function doGet(e) {
       (missing ? '⚠ 먼저 넣어야 할 설정값이 ' + missing + '개 있습니다. ' : '✅ 설정값이 모두 들어 있습니다. ') +
       '<a href="' + sahEsc_(url) + '?setup=1" target="_top">🔑 설정값 넣기</a></p>' : '';
     html = box + '<h2 style="color:#172B3A">시트 자동화 도우미</h2>' + keyBox +
-      '<p>실행할 함수: <b>' + sahEsc_(SAH_ENTRY) + '</b>' + (where.text ? '<br>' + sahEsc_(where.text) : '') + '</p>' + buttons +
+      '<p>실행할 함수: <b>' + sahEsc_(SAH_ENTRY) + '</b>' + (where.text ? '<br>' + sahEsc_(where.text) : '') + '</p>' +
+      sahNeedsHtml_(SAH_NEEDS_SHEET ? SpreadsheetApp.getActiveSpreadsheet() : null) +
+      sahWhereHtml_(SAH_NEEDS_SHEET ? SpreadsheetApp.getActiveSpreadsheet() : null, '') + '<div style="margin-top:16px">' + buttons + '</div>' +
       '<p style="color:#5B6B77;font-size:14px">이 주소는 나만 열 수 있습니다. 선택한 칸이 필요한 코드는 PC에서 파일을 열고 「자동화」 메뉴로 실행하세요.</p></div>';
   } else {
     try {
       var r = sahRun_(sheetParam);
+      var pre = function (t) { return '<pre style="white-space:pre-wrap;background:#F5F7F8;padding:12px;border-radius:8px;margin:0">' + sahEsc_(t) + '</pre>'; };
       html = box + '<h2 style="color:#167C78">✅ 실행했습니다 (' + r.ms + 'ms)</h2>' +
-        (sheetParam ? '<p>탭: <b>' + sahEsc_(sheetParam) + '</b></p>' : '') +
-        (r.log ? '<pre style="white-space:pre-wrap;background:#F5F7F8;padding:12px;border-radius:8px">' + sahEsc_(r.log) + '</pre>' : '<p>기록 없음</p>');
+        '<p>실행한 함수: <b>' + sahEsc_(SAH_ENTRY) + '</b>' + (sheetParam ? ' · 탭 「' + sahEsc_(sheetParam) + '」' : '') + '</p>' +
+        '<h3 style="margin:16px 0 4px;color:#172B3A">📤 응답값</h3>' + (r.value ? pre(r.value) : '<p>없음</p>') +
+        '<h3 style="margin:16px 0 4px;color:#172B3A">📝 실행 기록</h3>' + (r.log ? pre(r.log) : '<p>없음</p>') +
+        '<h3 style="margin:16px 0 4px;color:#172B3A">📍 적용된 위치 (바뀐 곳)</h3>' +
+        (r.changes.length ? '<ul style="margin:0;padding-left:20px">' + r.changes.map(function (c) { return '<li>' + sahEsc_(c) + '</li>'; }).join('') + '</ul>' : '<p>' + (SAH_NEEDS_SHEET || SAH_INFO.services.indexOf('시트') >= 0 ? '시트의 줄·칸 수는 그대로입니다(칸 안의 값만 바뀌었을 수 있음).' : '없음') + '</p>') +
+        (SAH_INFO.services.filter(function (x) { return x !== '시트'; }).length ? '<p style="font-size:14px;color:#5B6B77">시트 밖(' + sahEsc_(SAH_INFO.services.filter(function (x) { return x !== '시트'; }).join(', ')) + ')의 변화는 각 서비스에서 확인하세요.</p>' : '') +
+        '<p>' + btn(url, '‹ 처음 화면') + '</p>';
     } catch (err) {
       var m = err && err.message ? err.message : String(err);
       var hint = sahHint_(m);
       html = box + '<h2 style="color:#B42318">⚠ 오류</h2><p>' + sahEsc_(m) + '</p>' +
         (hint ? '<p style="background:#FDF6E7;padding:12px;border-radius:8px">' + sahEsc_(hint) + '</p>' : '') +
+        sahNeedsHtml_(SAH_NEEDS_SHEET ? SpreadsheetApp.getActiveSpreadsheet() : null) +
         '<p>' + btn(url, '‹ 다시 고르기') + '</p>';
     }
     html += '<p style="color:#5B6B77;font-size:14px">' + sahEsc_(new Date().toLocaleString()) + '</p></div>';
@@ -213,4 +286,32 @@ export function propertyKeys(code: string) {
   // 예시 글자('여기에…')를 저장하는 코드는 사용자가 넣을 값으로 본다
   const placeholder = new Set([...code.matchAll(/setProperty\(\s*['"]([A-Za-z0-9_]+)['"]\s*,\s*['"][^'"]*여기에/g)].map((m) => m[1]));
   return { keys: read, selfKeys: read.filter((k) => set.has(k) && !placeholder.has(k)) };
+}
+
+/** 실행 화면에 보여 줄 코드 분석(입력값·탭·선택 칸·쓰는 서비스). */
+export function analyzeCode(code: string, entry: string): CodeInfo {
+  const esc = entry.replace(/[$]/g, "\\$");
+  const pm = new RegExp(`function\\s+${esc}\\s*\\(([^)]*)\\)`).exec(code);
+  const params = pm ? pm[1].split(",").map((x) => x.trim().replace(/=.*/, "").trim()).filter(Boolean) : [];
+  const lit = (re: RegExp) => [...new Set([...code.matchAll(re)].map((m) => m[1]))];
+  const tabs = [...new Set([...lit(/getSheetByName\(\s*['"]([^'"]+)['"]\s*\)/g), ...lit(/sheetByNameSafe_\([^,]+,\s*['"]([^'"]+)['"]\s*\)/g)])];
+  const createdTabs = lit(/insertSheet\(\s*['"]([^'"]+)['"]/g);
+  const services: string[] = [];
+  const add = (cond: boolean, name: string) => { if (cond) services.push(name); };
+  add(/SpreadsheetApp/.test(code), "시트");
+  add(/MailApp\.sendEmail|GmailApp\.(sendEmail|createDraft)|\.reply\(|\.forward\(/.test(code), "메일 보내기");
+  add(/GmailApp\.(search|getInboxThreads|getDrafts|getThreadById)/.test(code), "Gmail 읽기");
+  add(/DocumentApp/.test(code), "구글 문서");
+  add(/SlidesApp/.test(code), "구글 슬라이드");
+  add(/FormApp/.test(code), "구글 설문지");
+  add(/DriveApp/.test(code), "구글 드라이브 파일");
+  add(/CalendarApp/.test(code), "구글 캘린더");
+  add(/UrlFetchApp/.test(code), "외부 인터넷 주소(API 호출)");
+  add(/ScriptApp\.newTrigger/.test(code), "자동 실행 예약(트리거)");
+  add(/PropertiesService[\s\S]{0,80}setProperty/.test(code), "스크립트 속성(설정값) 저장");
+  return {
+    params, tabs, createdTabs,
+    selection: /getActiveRange|getSelection|getActiveCell|getCurrentCell|getCursor|getSelectedRangeSafe_/.test(code),
+    services, mail: /MailApp\./.test(code),
+  };
 }

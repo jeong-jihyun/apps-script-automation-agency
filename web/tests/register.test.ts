@@ -21,7 +21,7 @@ test("실행 도우미 코드는 문법이 맞고, 확인 후 실행·나만 접
   const src = buildRunner({ entry: "sendSummary", web: true, menu: true });
   const c = checkSyntax(src);
   assert.ok(c.ok, c.message);
-  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahDeleteProp", "sahEsc_", "sahHint_", "sahPropStatus", "sahRun_", "sahRunFromMenu", "sahSaveProps", "sahSetupFromMenu", "sahSetupHtml_", "sahWhere_"].sort());
+  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahDeleteProp", "sahDiff_", "sahEsc_", "sahHint_", "sahNeedsHtml_", "sahPropStatus", "sahRow_", "sahRun_", "sahRunFromMenu", "sahSaveProps", "sahSetupFromMenu", "sahSetupHtml_", "sahSnapshot_", "sahValue_", "sahWhereHtml_", "sahWhere_"].sort());
   assert.match(src, /run !== '1'/);
   assert.match(src, /구글 환경에서 실행해 보지 않은 초안/);
   assert.deepEqual(runnerPlan(["doGet"], { web: true, menu: true }), { web: false, menu: true, notes: ["코드에 이미 doGet이 있어 실행 URL은 만들지 않았습니다."] });
@@ -127,4 +127,16 @@ test("설정값 넣기: 읽는 키 목록, 스스로 저장하는 키 구분, �
   assert.ok(checkSyntax(src).ok);
   assert.match(src, /setup === '1'/);
   assert.match(src, /SAH_KEYS\.indexOf\(k\) < 0\) return/); // 목록 밖 이름은 저장 안 함
+});
+
+test("코드 분석: 입력값·필요한 탭(새로 만드는 탭 구분)·선택 칸·서비스", async () => {
+  const { analyzeCode } = await import("../lib/runner.ts");
+  const code = "function f(e, n = 1) { sheetByNameSafe_(ss, 'FAQ'); let s = ss.getSheetByName('기록'); if (!s) s = ss.insertSheet('기록'); MailApp.sendEmail('a','b','c'); UrlFetchApp.fetch('x'); }";
+  const i = analyzeCode(code, "f");
+  assert.deepEqual(i.params, ["e", "n"]);
+  assert.deepEqual(i.tabs.sort(), ["FAQ", "기록"]);
+  assert.deepEqual(i.createdTabs, ["기록"]);
+  assert.equal(i.mail, true);
+  assert.ok(i.services.includes("메일 보내기") && i.services.includes("외부 인터넷 주소(API 호출)"));
+  assert.deepEqual(analyzeCode("function g(){ return 1; }", "g"), { params: [], tabs: [], createdTabs: [], selection: false, services: [], mail: false });
 });

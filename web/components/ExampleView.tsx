@@ -7,6 +7,7 @@ import SaveToMine from "./SaveToMine";
 import { MiniMarkdown } from "@/lib/miniMarkdown";
 import { KIND_LABEL } from "@/lib/google";
 import type { ExampleDetail } from "@/lib/examples";
+import { analyzeCode, propertyKeys } from "@/lib/runner";
 
 export default function ExampleView() {
   const id = (useSearchParams().get("id") ?? "").replace(/\D/g, "").slice(0, 3);
@@ -19,6 +20,10 @@ export default function ExampleView() {
   if (ex === undefined) return <p className="muted">불러오는 중…</p>;
   if (!ex) return <section className="panel"><p>예제를 찾을 수 없습니다.</p><Link className="link" href="/examples">예제 모음</Link></section>;
 
+  const info = analyzeCode(ex.code, ex.entry);
+  const pk = propertyKeys(ex.code);
+  const keys = pk.keys.filter((k) => !pk.selfKeys.includes(k));
+  const needTabs = info.tabs.filter((t) => !info.createdTabs.includes(t));
   return (
     <>
       <Link href="/examples" className="back">‹ 예제 모음</Link>
@@ -29,6 +34,22 @@ export default function ExampleView() {
         {ex.entry && <span className="tag tag-mute">실행 함수 {ex.entry}</span>}
       </p>
       <div className="builder">
+        <section className="panel">
+          <h2>실행하면</h2>
+          <dl className="kv">
+            <dt>📥 요청되는 값</dt>
+            <dd>
+              설정값: {keys.length ? keys.join(", ") : "없음"}<br />
+              필요한 탭: {needTabs.length ? needTabs.map((t) => `「${t}」`).join(", ") : "없음"}<br />
+              선택한 칸: {info.selection ? "필요(PC에서 「자동화」 메뉴로 실행)" : "없음"}<br />
+              함수 입력값: {info.params.length ? info.params.join(", ") : "없음"}
+            </dd>
+            <dt>📍 적용되는 위치</dt>
+            <dd>{info.services.length ? info.services.join(", ") : "없음"}{info.createdTabs.length ? ` (없으면 새 탭: ${info.createdTabs.map((t) => `「${t}」`).join(", ")})` : ""}</dd>
+            <dt>📤 응답값</dt>
+            <dd>실행 URL 결과 화면에 함수가 돌려준 값·실행 기록·바뀐 곳(줄 수 변화, 보낸 메일 수)이 표시됩니다.</dd>
+          </dl>
+        </section>
         {(ex.needsSelection || ex.usesActiveSheet) && (
           <section className="panel warn">
             <h2>실행 방법 주의</h2>
