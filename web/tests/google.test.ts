@@ -16,7 +16,7 @@ test("Apps Script API 점검: 꺼짐/켜짐 구분", async () => {
   const off = makeApi("t", async () => json(403, { error: { message: "User has not enabled the Apps Script API. Enable it by visiting https://script.google.com/home/usersettings then retry." } }));
   assert.equal((await checkScriptApi(off)).status, "user-off");
   const on = makeApi("t", async () => json(404, { error: { message: "Requested entity was not found." } }));
-  assert.equal((await checkScriptApi(on)).status, "on");
+  assert.equal((await checkScriptApi(on)).status, "maybe");
 });
 
 test("드라이브 보관소: 폴더 만들고 파일 생성 후 수정", async () => {

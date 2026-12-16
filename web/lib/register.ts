@@ -18,7 +18,7 @@ export class RegisterError extends Error {
 const ID = /^[a-zA-Z0-9_-]{20,}$/;
 
 function koMessage(status: number, msg: string) {
-  if (/has not enabled the Apps Script API/i.test(msg)) return "Apps Script API가 꺼져 있습니다. 설정 화면에서 점검 후 켜 주세요.";
+  if (/has not enabled the Apps Script API/i.test(msg)) return "내 구글 계정의 Apps Script API 설정이 꺼져 있습니다. 「설정 열기」에서 「Google Apps Script API」를 사용으로 바꿔 주세요.";
   if (status === 404) return "시트 또는 스크립트를 찾을 수 없습니다. 시트 주소와 접근 권한을 확인하세요.";
   if (status === 403) return "이 시트에 스크립트를 넣을 권한이 없습니다. 내가 편집할 수 있는 시트인지 확인하세요.";
   if (status === 401) return "구글 로그인이 만료되었습니다. 다시 로그인해 주세요.";

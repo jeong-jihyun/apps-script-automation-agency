@@ -104,18 +104,19 @@ export function makeApi(token: string, f: Fetcher = (u, i) => fetch(u, i)) {
   };
 }
 
-export type ApiStatus = "on" | "user-off" | "project-off" | "unknown";
+export type ApiStatus = "on" | "maybe" | "user-off" | "project-off" | "unknown";
 
 /** 사용자의 'Google Apps Script API' 설정이 켜져 있는지 점검(가짜 ID로 조회해 오류 문구를 본다). */
 export async function checkScriptApi(api: ReturnType<typeof makeApi>): Promise<{ status: ApiStatus; detail: string }> {
   try {
     await api("https://script.googleapis.com/v1/projects/0000000000000000000000000000000000000000000000000000000");
-    return { status: "on", detail: "" };
+    return { status: "maybe", detail: "" };
   } catch (e) {
     const err = e as GoogleError;
     if (/has not enabled the Apps Script API/i.test(err.message)) return { status: "user-off", detail: err.message };
     if (/(has not been used|is disabled|SERVICE_DISABLED)/i.test(err.message)) return { status: "project-off", detail: err.message };
-    if (err.status === 404 || err.status === 400 || (err.status === 403 && /permission/i.test(err.message))) return { status: "on", detail: "" };
+    // 구글은 없는 프로젝트를 물으면 사용자 설정이 꺼져 있어도 404를 줄 수 있어 '켜짐'으로 단정하지 않는다.
+    if (err.status === 404 || err.status === 400 || (err.status === 403 && /permission/i.test(err.message))) return { status: "maybe", detail: "" };
     if (err.status === 401) throw err;
     return { status: "unknown", detail: err.message };
   }

@@ -132,6 +132,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
       {msg && (
         <p className={`msg ${msg.ok ? "msg-ok" : "msg-err"}`} role="status">
           {msg.text} {msg.link && <a className="link" href={msg.link} target="_blank" rel="noreferrer">편집기 열기</a>}
+          {!msg.ok && /Apps Script API/.test(msg.text) && <> <a className="link" href="https://script.google.com/home/usersettings" target="_blank" rel="noreferrer">설정 열기</a> (켠 뒤 1~2분 기다렸다가 새 6자리로 다시 등록)</>}
         </p>
       )}
     </section>

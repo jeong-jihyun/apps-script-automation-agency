@@ -39,6 +39,7 @@ function ClientIdPanel() {
 
 const API_TEXT: Record<ApiStatus, { cls: string; text: string }> = {
   on: { cls: "msg-ok", text: "켜져 있습니다. 스크립트 등록을 할 수 있습니다." },
+  maybe: { cls: "msg-warn", text: "꺼져 있다는 신호는 없지만 확실하지 않습니다. 처음이라면 아래 링크에서 「Google Apps Script API」가 사용으로 되어 있는지 한 번 확인하세요. (켠 뒤 1~2분 후 반영)" },
   "user-off": { cls: "msg-err", text: "꺼져 있습니다. 아래 링크에서 「Google Apps Script API」를 켜고 다시 점검하세요." },
   "project-off": { cls: "msg-err", text: "앱 쪽(구글 클라우드 프로젝트)에서 Apps Script API가 꺼져 있습니다. 관리자 설정이 필요합니다." },
   unknown: { cls: "msg-warn", text: "확인하지 못했습니다." },
@@ -128,7 +129,7 @@ function ConnectionPanel() {
           {apiRes && (
             <div className={`msg ${API_TEXT[apiRes.status].cls}`} role="status">
               <b>Apps Script API</b>: {API_TEXT[apiRes.status].text}
-              {apiRes.status === "user-off" && <> <a className="link" href="https://script.google.com/home/usersettings" target="_blank" rel="noreferrer">설정 열기</a></>}
+              {(apiRes.status === "user-off" || apiRes.status === "maybe") && <> <a className="link" href="https://script.google.com/home/usersettings" target="_blank" rel="noreferrer">설정 열기</a></>}
               {apiRes.detail && apiRes.status !== "user-off" && <div className="small">{apiRes.detail}</div>}
             </div>
           )}
