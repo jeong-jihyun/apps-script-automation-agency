@@ -5,4 +5,4 @@
 - 비밀값(OTP_SECRET, SESSION_SECRET)은 Vercel 서버 환경변수에만 둔다. 저장소·브라우저·드라이브에 두지 않는다.
 - 뼈대 코드는 구글 환경에서 시험하지 않았다는 문구를 유지한다.
 - 시험: `python -m pytest -q` (13개). 확인 못 한 것은 README에 정직하게 적는다.
-- 웹(`web/`) 시험: `cd web && npm test` (node --test, 45개), 빌드 `npx next build`.
+- 웹(`web/`) 시험: `cd web && npm test` (node --test, 46개), 빌드 `npx next build`.

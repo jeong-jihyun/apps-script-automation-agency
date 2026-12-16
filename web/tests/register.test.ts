@@ -140,3 +140,14 @@ test("코드 분석: 입력값·필요한 탭(새로 만드는 탭 구분)·선�
   assert.ok(i.services.includes("메일 보내기") && i.services.includes("외부 인터넷 주소(API 호출)"));
   assert.deepEqual(analyzeCode("function g(){ return 1; }", "g"), { params: [], tabs: [], createdTabs: [], selection: false, services: [], mail: false });
 });
+
+test("설정값 안내: 이름별 가져오는 곳, 모르는 이름은 일반 안내, 설정 화면에 표시", async () => {
+  const { keyHelp, KEY_GUIDE } = await import("../lib/keyGuide.ts");
+  assert.match(keyHelp("CLAUDE_API_KEY").how, /sk-ant-/);
+  assert.equal(keyHelp("GEMINI_API_KEY").url, "https://aistudio.google.com/app/apikey");
+  assert.match(keyHelp("REPORT_FOLDER_ID").how, /folders/);
+  assert.ok(KEY_GUIDE.COUNT.skip);
+  const src = buildRunner({ entry: "a", web: true, menu: false, ui: "sheet", keys: ["CLAUDE_API_KEY"], keyHelp: { CLAUDE_API_KEY: keyHelp("CLAUDE_API_KEY") } });
+  assert.ok(checkSyntax(src).ok);
+  assert.match(src, /platform\.claude\.com\/settings\/keys/);
+});

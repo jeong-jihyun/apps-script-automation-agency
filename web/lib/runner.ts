@@ -1,12 +1,14 @@
 // 등록할 때 함께 올리는 '실행 도우미' 파일: 나만 여는 실행 URL(doGet)과 시트 메뉴(onOpen).
 // 실행 URL은 열자마자 실행하지 않고 [▶ 실행] 버튼을 한 번 더 눌러야 실행된다(실수 방지).
 export const RUNNER_FILE = "시트자동화도우미_실행";
+/** 실행 도우미 판 번호: 3 = 설정값 넣기·요청 값·응답값·적용 위치. 예전 판으로 등록된 줄은 재등록 안내. */
+export const RUNNER_VERSION = 3;
 
 export type CodeInfo = { params: string[]; tabs: string[]; createdTabs: string[]; selection: boolean; services: string[]; mail: boolean };
-export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string; needsSheet?: boolean; keys?: string[]; selfKeys?: string[]; info?: CodeInfo };
+export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string; needsSheet?: boolean; keys?: string[]; selfKeys?: string[]; info?: CodeInfo; keyHelp?: Record<string, { how: string; url?: string }> };
 const UI_APP: Record<string, string> = { sheet: "SpreadsheetApp", doc: "DocumentApp", slides: "SlidesApp", form: "FormApp" };
 
-export function buildRunner({ entry, web, menu, ui = "sheet", needsSheet = false, keys = [], selfKeys = [], info = { params: [], tabs: [], createdTabs: [], selection: false, services: [], mail: false } }: RunnerOpts): string {
+export function buildRunner({ entry, web, menu, ui = "sheet", needsSheet = false, keys = [], selfKeys = [], keyHelp = {}, info = { params: [], tabs: [], createdTabs: [], selection: false, services: [], mail: false } }: RunnerOpts): string {
   const app = UI_APP[ui] ?? "SpreadsheetApp";
   const parts: string[] = [`/**
  * 시트 자동화 도우미가 만든 실행 도우미입니다. 재등록할 때 이 파일은 다시 덮어씁니다.
@@ -19,6 +21,7 @@ var SAH_NEEDS_SHEET = ${needsSheet || ui === "sheet" ? "true" : "false"}; // 코
 var SAH_KEYS = ${JSON.stringify(keys)}; // 코드가 읽는 스크립트 속성(설정값) 이름
 var SAH_SELF_KEYS = ${JSON.stringify(selfKeys)}; // 그중 코드가 스스로 저장하는 값
 var SAH_INFO = ${JSON.stringify(info)}; // 코드 분석: 입력값·탭·선택 칸·쓰는 서비스
+var SAH_KEY_HELP = ${JSON.stringify(keyHelp)}; // 설정값별 '어디서 가져오나' 안내
 
 // ---- 실행 전후 비교(적용되는 위치): 시트 탭별 줄·칸 수, 보낸 메일 수 ----
 function sahSnapshot_() {
@@ -103,6 +106,8 @@ function sahSetupHtml_(backUrl) {
     return '<div style="margin:12px 0"><label style="font-weight:bold">' + sahEsc_(s.key) + '</label> ' +
       '<span id="st_' + sahEsc_(s.key) + '" style="font-size:13px;padding:2px 8px;border-radius:6px;background:' + (s.set ? '#E3F2F1;color:#167C78">설정됨' : '#FDF6E7;color:#B7791F">없음') + '</span>' +
       (s.self ? '<div style="font-size:13px;color:#5B6B77">코드가 스스로 저장하는 값입니다. 보통 비워 두세요.</div>' : '') +
+      (SAH_KEY_HELP[s.key] ? '<div style="font-size:13px;color:#5B6B77;margin-top:2px">어디서: ' + sahEsc_(SAH_KEY_HELP[s.key].how) +
+        (SAH_KEY_HELP[s.key].url ? ' · <a href="' + sahEsc_(SAH_KEY_HELP[s.key].url) + '" target="_blank">바로가기</a>' : '') + '</div>' : '') +
       '<input type="password" autocomplete="off" data-k="' + sahEsc_(s.key) + '" placeholder="새 값 (비우면 그대로)" style="display:block;width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin-top:6px;border:1px solid #D8E0E5;border-radius:10px">' +
       (s.set ? '<button onclick="del(&quot;' + sahEsc_(s.key) + '&quot;)" style="margin-top:6px;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #F1C4BF;background:#fff;color:#B42318">지우기</button>' : '') +
       '</div>';

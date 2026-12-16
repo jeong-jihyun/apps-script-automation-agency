@@ -2,7 +2,8 @@
 // 재등록 때는 같은 프로젝트의 다른 파일은 그대로 두고, 이 도구가 만든 파일만 바꾼다.
 // 실행 URL: 매니페스트에 webapp(접근: 나만, 실행: 배포자)을 넣고 버전을 만든 뒤 배포를 만들거나(처음) 갱신(같은 URL 유지)한다.
 import { checkSyntax } from "./syntax.ts";
-import { analyzeCode, buildRunner, propertyKeys, runnerPlan, RUNNER_FILE } from "./runner.ts";
+import { analyzeCode, buildRunner, propertyKeys, runnerPlan, RUNNER_FILE, RUNNER_VERSION } from "./runner.ts";
+import { keyHelp } from "./keyGuide.ts";
 
 export const OUR_FILE = "시트자동화도우미";
 const API = "https://script.googleapis.com/v1/projects";
@@ -17,7 +18,7 @@ export type RegisterInput = {
 };
 export type RegisterResult = {
   scriptId: string; editorUrl: string; created: boolean;
-  deploymentId?: string; webAppUrl?: string; menu: boolean; notes: string[];
+  deploymentId?: string; webAppUrl?: string; menu: boolean; notes: string[]; runnerVersion: number;
 };
 
 export class RegisterError extends Error {
@@ -100,7 +101,7 @@ export async function registerScript(inp: RegisterInput, f: typeof fetch = fetch
     ...others,
     { name: OUR_FILE, type: "SERVER_JS", source: inp.code },
   ];
-  if (plan.web || plan.menu) next.push({ name: RUNNER_FILE, type: "SERVER_JS", source: buildRunner({ entry: inp.entry, web: plan.web, menu: plan.menu, ui: inp.kind, needsSheet: /SpreadsheetApp\.getActive/.test(inp.code), ...propertyKeys(inp.code), info: analyzeCode(inp.code, inp.entry) }) });
+  if (plan.web || plan.menu) next.push({ name: RUNNER_FILE, type: "SERVER_JS", source: buildRunner({ entry: inp.entry, web: plan.web, menu: plan.menu, ui: inp.kind, needsSheet: /SpreadsheetApp\.getActive/.test(inp.code), ...propertyKeys(inp.code), info: analyzeCode(inp.code, inp.entry), keyHelp: Object.fromEntries(propertyKeys(inp.code).keys.map((k) => [k, keyHelp(k)])) }) });
   await call(`${API}/${scriptId}/content`, { method: "PUT", body: JSON.stringify({ files: next }) });
 
   let deploymentId = inp.deploymentId;
@@ -119,5 +120,5 @@ export async function registerScript(inp: RegisterInput, f: typeof fetch = fetch
       ?? `https://script.google.com/macros/s/${deploymentId}/exec`;
   }
 
-  return { scriptId: scriptId!, editorUrl: `https://script.google.com/d/${scriptId}/edit`, created, deploymentId, webAppUrl, menu: plan.menu, notes: plan.notes };
+  return { scriptId: scriptId!, editorUrl: `https://script.google.com/d/${scriptId}/edit`, created, deploymentId, webAppUrl, menu: plan.menu, notes: plan.notes, runnerVersion: RUNNER_VERSION };
 }

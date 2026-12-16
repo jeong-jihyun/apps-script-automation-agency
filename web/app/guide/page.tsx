@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { KEY_GUIDE } from "@/lib/keyGuide";
 
 export const metadata: Metadata = { title: "사용 안내 — 시트 자동화 도우미" };
 
@@ -36,6 +37,14 @@ export default function Guide() {
         <p className="small"><Link className="link" href="/settings">설정 열기</Link></p></section>
       <section className="panel"><h2>쓸 때마다</h2><ol className="steps-list">{EVERY.map(([t, d]) => <li key={t}><b>{t}</b><span>{d}</span></li>)}</ol>
         <p className="small"><Link className="link" href="/#tasks">작업 고르러 가기</Link> · <Link className="link" href="/scripts">내 스크립트</Link></p></section>
+      <section className="panel"><h2>설정값(API 키 등) 어디서 가져오나</h2>
+        <p className="small">값은 내 스크립트 → 등록 줄의 <b>🔑 설정값 넣기</b>(또는 실행 URL 첫 화면 링크)에서 넣습니다. 이름은 대소문자까지 똑같아야 합니다.</p>
+        <div className="tbl-wrap"><table className="tbl key-tbl"><tbody>
+          {Object.entries(KEY_GUIDE).map(([k, h]) => (
+            <tr key={k}><th scope="row"><code>{k}</code></th><td>{h.how}{h.url && <> · <a className="link" href={h.url} target="_blank" rel="noreferrer">바로가기</a></>}</td></tr>
+          ))}
+        </tbody></table></div>
+      </section>
       <section className="panel"><h2>자주 생기는 일</h2>
         {FAQ.map(([q, a]) => <details key={q} className="faq"><summary>{q}</summary><p>{a}</p></details>)}</section>
       <section className="panel warn"><h2>알아 둘 한계</h2>

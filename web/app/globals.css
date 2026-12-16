@@ -200,3 +200,8 @@ ul.msg { padding: 10px 12px 10px 30px; }
 @media (max-width: 420px) { .brand span:last-child { display: none; } }
 .auto-create { padding: 12px 14px; border: 1px solid var(--teal); background: var(--teal-soft); border-radius: 12px; margin-bottom: 8px; }
 .auto-create .small { margin-bottom: 0; }
+.old-runner { margin-top: 6px; padding: 8px 10px; background: var(--warn-soft); border-radius: 8px; color: #7a4f10; }
+.old-runner .btn { margin-top: 6px; }
+.key-guide { margin-top: 8px; gap: 8px; }
+.key-guide li { background: rgba(255,255,255,.6); border-radius: 8px; padding: 8px 10px; }
+.key-tbl td { white-space: normal; min-width: 220px; }

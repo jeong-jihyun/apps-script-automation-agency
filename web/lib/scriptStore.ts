@@ -11,6 +11,8 @@ export type Registration = {
   entry?: string; deploymentId?: string; webAppUrl?: string; menu?: boolean;
   /** 붙인 곳 종류(없으면 시트). 단독 스크립트는 sheetId = "standalone" */
   kind?: "sheet" | "doc" | "slides" | "form" | "standalone";
+  /** 등록할 때 넣은 실행 도우미 판 번호(없으면 예전 판) */
+  runnerVersion?: number;
 };
 export type ScriptDoc = {
   id: string;

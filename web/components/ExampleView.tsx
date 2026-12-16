@@ -8,6 +8,7 @@ import { MiniMarkdown } from "@/lib/miniMarkdown";
 import { KIND_LABEL } from "@/lib/google";
 import type { ExampleDetail } from "@/lib/examples";
 import { analyzeCode, propertyKeys } from "@/lib/runner";
+import KeyGuideList from "./KeyGuideList";
 
 export default function ExampleView() {
   const id = (useSearchParams().get("id") ?? "").replace(/\D/g, "").slice(0, 3);
@@ -61,7 +62,7 @@ export default function ExampleView() {
         {ex.settings.length > 0 && (
           <section className="panel warn">
             <h2>먼저 넣어야 할 값</h2>
-            <ul className="plain">{ex.settings.map((s) => <li key={s}><span className="tag tag-warn">스크립트 속성</span> <code>{s}</code></li>)}</ul>
+            <KeyGuideList keys={ex.settings} />
             <p className="small">저장·등록한 뒤 「내 스크립트」의 <b>🔑 설정값 넣기</b> 버튼(또는 실행 URL 첫 화면의 링크)으로 넣으세요. 값은 구글 안 「스크립트 속성」에만 저장되고, 이 사이트·드라이브에는 남지 않습니다. 코드에 직접 적지 마세요.</p>
           </section>
         )}
