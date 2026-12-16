@@ -46,5 +46,5 @@ test("재등록: 다른 파일은 보존하고 우리 파일만 교체, 다른 �
 
 test("구글 오류는 한국어로", async () => {
   const f = (async () => res(403, { error: { message: "User has not enabled the Apps Script API." } })) as unknown as typeof fetch;
-  await assert.rejects(registerScript({ token: "t", sheetId: SHEET, title: "x", code: "function a(){}" }, f), /Apps Script API가 꺼져/);
+  await assert.rejects(registerScript({ token: "t", sheetId: SHEET, title: "x", code: "function a(){}" }, f), /Apps Script API 설정이 꺼져/);
 });
