@@ -21,7 +21,7 @@ test("실행 도우미 코드는 문법이 맞고, 확인 후 실행·나만 접
   const src = buildRunner({ entry: "sendSummary", web: true, menu: true });
   const c = checkSyntax(src);
   assert.ok(c.ok, c.message);
-  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahEsc_", "sahHint_", "sahRun_", "sahRunFromMenu"].sort());
+  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahEsc_", "sahHint_", "sahRun_", "sahRunFromMenu", "sahWhere_"].sort());
   assert.match(src, /run !== '1'/);
   assert.match(src, /구글 환경에서 실행해 보지 않은 초안/);
   assert.deepEqual(runnerPlan(["doGet"], { web: true, menu: true }), { web: false, menu: true, notes: ["코드에 이미 doGet이 있어 실행 URL은 만들지 않았습니다."] });
@@ -107,4 +107,12 @@ test("실행 도우미: 시트는 탭 고르기 버튼과 setActiveSheet, 오류
   assert.match(src, /탭에서 실행/);
   assert.match(src, /sahHint_/);
   assert.match(buildRunner({ entry: "a", web: true, menu: false, ui: "doc" }), /var SAH_SHEET = false/);
+});
+
+test("실행 도우미: 시트를 쓰는 코드를 단독 등록하면 '시트에 연결되지 않음' 진단 화면", () => {
+  const src = buildRunner({ entry: "deleteEmptyRows", web: true, menu: false, ui: "standalone", needsSheet: true });
+  assert.ok(checkSyntax(src).ok);
+  assert.match(src, /var SAH_NEEDS_SHEET = true/);
+  assert.match(src, /어떤 구글 시트에도 연결되어 있지 않습니다/);
+  assert.match(buildRunner({ entry: "a", web: true, menu: false, ui: "standalone" }), /var SAH_NEEDS_SHEET = false/);
 });

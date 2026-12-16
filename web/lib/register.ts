@@ -100,7 +100,7 @@ export async function registerScript(inp: RegisterInput, f: typeof fetch = fetch
     ...others,
     { name: OUR_FILE, type: "SERVER_JS", source: inp.code },
   ];
-  if (plan.web || plan.menu) next.push({ name: RUNNER_FILE, type: "SERVER_JS", source: buildRunner({ entry: inp.entry, web: plan.web, menu: plan.menu, ui: inp.kind }) });
+  if (plan.web || plan.menu) next.push({ name: RUNNER_FILE, type: "SERVER_JS", source: buildRunner({ entry: inp.entry, web: plan.web, menu: plan.menu, ui: inp.kind, needsSheet: /SpreadsheetApp\.getActive/.test(inp.code) }) });
   await call(`${API}/${scriptId}/content`, { method: "PUT", body: JSON.stringify({ files: next }) });
 
   let deploymentId = inp.deploymentId;

@@ -2,10 +2,10 @@
 // 실행 URL은 열자마자 실행하지 않고 [▶ 실행] 버튼을 한 번 더 눌러야 실행된다(실수 방지).
 export const RUNNER_FILE = "시트자동화도우미_실행";
 
-export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string };
+export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string; needsSheet?: boolean };
 const UI_APP: Record<string, string> = { sheet: "SpreadsheetApp", doc: "DocumentApp", slides: "SlidesApp", form: "FormApp" };
 
-export function buildRunner({ entry, web, menu, ui = "sheet" }: RunnerOpts): string {
+export function buildRunner({ entry, web, menu, ui = "sheet", needsSheet = false }: RunnerOpts): string {
   const app = UI_APP[ui] ?? "SpreadsheetApp";
   const parts: string[] = [`/**
  * 시트 자동화 도우미가 만든 실행 도우미입니다. 재등록할 때 이 파일은 다시 덮어씁니다.
@@ -13,6 +13,16 @@ export function buildRunner({ entry, web, menu, ui = "sheet" }: RunnerOpts): str
  */
 var SAH_ENTRY = ${JSON.stringify(entry)};
 var SAH_SHEET = ${ui === "sheet" ? "true" : "false"}; // 시트에 붙인 스크립트인지
+var SAH_NEEDS_SHEET = ${needsSheet || ui === "sheet" ? "true" : "false"}; // 코드가 '지금 시트'를 쓰는지
+
+// 어디에 연결된 스크립트인지 알려 줍니다(문제 진단용).
+function sahWhere_() {
+  if (!SAH_NEEDS_SHEET) return { ok: true, text: '' };
+  var ss = null;
+  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) { ss = null; }
+  if (!ss) return { ok: false, text: '이 스크립트는 어떤 구글 시트에도 연결되어 있지 않습니다. 그래서 시트를 쓰는 코드가 실행되지 않습니다. 웹의 「내 스크립트 → 구글 파일에 등록 → 새로 등록」에 시트 주소를 넣어 다시 등록한 뒤, 새로 생긴 실행 URL을 쓰세요.' };
+  return { ok: true, text: '연결된 시트: ' + ss.getName() };
+}
 
 // sheetName을 주면 그 탭을 '열려 있는 탭'으로 정한 뒤 실행합니다(실행 URL에는 열린 화면이 없기 때문).
 function sahRun_(sheetName) {
@@ -53,6 +63,12 @@ function doGet(e) {
     return '<a href="' + sahEsc_(href) + '" target="_top" style="display:inline-block;background:#167C78;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold;margin:0 8px 8px 0">' + sahEsc_(label) + '</a>';
   };
   var sheetParam = e && e.parameter && e.parameter.sheet ? String(e.parameter.sheet) : '';
+  var where = sahWhere_();
+  if (!where.ok) {
+    return HtmlService.createHtmlOutput(box + '<h2 style="color:#B42318">⚠ 시트에 연결되지 않음</h2><p>' + sahEsc_(where.text) + '</p>' +
+      '<p style="color:#5B6B77;font-size:14px">실행할 함수: ' + sahEsc_(SAH_ENTRY) + '</p></div>')
+      .setTitle('시트 자동화 도우미 실행').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
   if (!e || !e.parameter || e.parameter.run !== '1') {
     var buttons = '';
     if (SAH_SHEET) {
@@ -65,7 +81,7 @@ function doGet(e) {
       buttons = '<p>' + btn(url + '?run=1', '▶ 실행') + '</p>';
     }
     html = box + '<h2 style="color:#172B3A">시트 자동화 도우미</h2>' +
-      '<p>실행할 함수: <b>' + sahEsc_(SAH_ENTRY) + '</b></p>' + buttons +
+      '<p>실행할 함수: <b>' + sahEsc_(SAH_ENTRY) + '</b>' + (where.text ? '<br>' + sahEsc_(where.text) : '') + '</p>' + buttons +
       '<p style="color:#5B6B77;font-size:14px">이 주소는 나만 열 수 있습니다. 선택한 칸이 필요한 코드는 PC에서 파일을 열고 「자동화」 메뉴로 실행하세요.</p></div>';
   } else {
     try {
