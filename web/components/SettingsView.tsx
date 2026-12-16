@@ -24,6 +24,7 @@ function ClientIdPanel() {
         <dt>보관 위치</dt><dd>{SRC[info.source]}</dd>
       </dl>
       <p className="muted small">구글 클라우드에서 만든 「OAuth 클라이언트 ID」입니다. 비밀번호가 아니라 공개되어도 되는 값입니다. 로그인 전에 필요해서 이 브라우저에 저장하며, 다른 기기에서는 한 번 더 넣어야 합니다(로그인 후 드라이브 설정 파일에서 확인 가능).</p>
+      <p className="msg msg-warn small">⚠ 모르는 사람이 알려 준 값은 넣지 마세요. 내가 구글 클라우드에서 직접 만든 값만 넣어야 합니다.</p>
       <div className="row">
         <input className="inp" value={input} onChange={(e) => setInput(e.target.value)} placeholder="1234-abcd.apps.googleusercontent.com" aria-label="클라이언트 ID" />
         <button className="btn" onClick={save}>저장</button>
@@ -42,7 +43,7 @@ const API_TEXT: Record<ApiStatus, { cls: string; text: string }> = {
 };
 
 function ConnectionPanel() {
-  const { ready, token, email, busy, error, login, logout, api, store } = useAuth();
+  const { ready, token, email, busy, error, login, logout, api, store, allowed } = useAuth();
   const [folder, setFolder] = useState<{ link?: string; err?: string } | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [apiRes, setApiRes] = useState<{ status: ApiStatus; detail: string } | null>(null);
@@ -106,10 +107,12 @@ function ConnectionPanel() {
           <button className="btn btn-primary" onClick={() => login()} disabled={busy}>{busy ? "로그인 중…" : "구글로 로그인"}</button>
           {error && <p className="msg msg-err" role="alert">{error}</p>}
         </>
+      ) : allowed !== true ? (
+        <p className="muted">소유자 계정인지 서버에서 확인하는 중…</p>
       ) : (
         <>
           <dl className="kv">
-            <dt>계정</dt><dd>{email || "확인 중…"}</dd>
+            <dt>계정</dt><dd>{email || "확인 중…"} <span className="tag">소유자 확인됨</span></dd>
             <dt>보관소</dt>
             <dd>{folder?.err ? <span className="err-text">{folder.err}</span> : folder ? <>드라이브 「시트 자동화 도우미」 폴더 {folder.link && <a className="link" href={folder.link} target="_blank" rel="noreferrer">열기</a>}</> : "연결 중…"}</dd>
           </dl>
@@ -151,11 +154,47 @@ function ConnectionPanel() {
   );
 }
 
+function OtpPanel() {
+  const { token, allowed, otpReady, passUntil, verifyOtp } = useAuth();
+  const [code, setCode] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  if (!token || allowed !== true) return null;
+  const left = passUntil ? Math.max(0, Math.round((passUntil - now) / 1000)) : 0;
+  async function submit() {
+    setBusy(true);
+    const err = await verifyOtp(code.trim());
+    setBusy(false); setCode("");
+    setMsg(err ? { ok: false, text: err } : { ok: true, text: "확인되었습니다." });
+  }
+  return (
+    <section className="panel">
+      <h2>OTP 보안 확인</h2>
+      {!otpReady ? (
+        <p className="msg msg-warn">서버에 OTP 설정이 아직 없습니다. 관리자 설정이 끝나면 사용할 수 있습니다.</p>
+      ) : (
+        <>
+          <p className="muted small">시트에 스크립트를 등록·재등록할 때마다 인증 앱의 6자리를 확인합니다. 확인하면 5분 동안 등록할 수 있습니다. 숫자는 서버에서만 확인합니다.</p>
+          <p>{left > 0 ? <span className="tag">등록 가능 · {Math.floor(left / 60)}분 {left % 60}초 남음</span> : <span className="tag tag-warn">잠김 — 등록하려면 OTP 확인 필요</span>}</p>
+          <div className="row">
+            <input className="inp inp-short otp" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6자리 숫자" aria-label="OTP 6자리" />
+            <button className="btn btn-primary" onClick={submit} disabled={busy || code.length !== 6}>{busy ? "확인 중…" : "확인"}</button>
+          </div>
+          {msg && <p className={`msg ${msg.ok ? "msg-ok" : "msg-err"}`} role="status">{msg.text}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function SettingsView() {
   return (
     <div className="builder">
       <ClientIdPanel />
       <ConnectionPanel />
+      <OtpPanel />
       <section className="panel soon">
         <h2>등록한 스크립트</h2>
         <p className="muted">시트에 등록한 스크립트 ID·등록 시각은 5단계에서 이곳과 드라이브에 함께 표시됩니다.</p>

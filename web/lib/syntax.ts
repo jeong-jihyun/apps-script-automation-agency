@@ -43,6 +43,10 @@ export function checkSyntax(code: string): CheckResult {
       warnings.push("모든 트리거를 지우는 코드가 있습니다. 다른 자동 실행까지 사라질 수 있습니다.");
     if (/MailApp\.sendEmail|GmailApp\.sendEmail/.test(code) && !/DRY_RUN/.test(code))
       warnings.push("메일을 바로 보내는 코드입니다. 받는 사람과 한도를 확인하세요.");
+    if (/UrlFetchApp\./.test(code)) warnings.push("외부 인터넷 주소로 데이터를 보내거나 받는 코드(UrlFetchApp)가 있습니다. 어디로 보내는지 꼭 확인하세요.");
+    if (/GmailApp\./.test(code)) warnings.push("내 Gmail을 읽거나 보내는 코드(GmailApp)가 있습니다.");
+    if (/DriveApp\./.test(code)) warnings.push("내 드라이브 파일에 접근하는 코드(DriveApp)가 있습니다.");
+    if (/\beval\s*\(|new\s+Function\s*\(/.test(code)) warnings.push("글자를 코드로 바꿔 실행하는 부분(eval)이 있습니다. 남이 준 코드라면 등록하지 마세요.");
     if (/\.clear(Contents)?\(\)/.test(code)) warnings.push("시트 내용을 지우는 코드가 있습니다. 사본에서 먼저 시험하세요.");
     return { ok: true, functions, warnings };
   } catch (e) {
