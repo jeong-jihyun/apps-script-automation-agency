@@ -10,14 +10,16 @@ export default function Home() {
           반복 업무, <em>코드 한 장</em>으로 끝내세요
         </h1>
         <p className="lead">
-          하고 싶은 작업을 고르고 시트 이름만 넣으면, 붙여넣어 바로 쓸 수 있는 앱스 스크립트 코드와
-          필요한 권한·주의사항을 함께 알려 드립니다.
+          하고 싶은 작업을 고르고 시트 이름만 넣으면 앱스 스크립트 코드를 만들어 드립니다.
+          미리 모의 실행해 보고, 내 시트에 등록해 나만 여는 주소로 실행하세요.
         </p>
         <ol className="steps">
           <li><b>1</b> 작업 고르기</li>
-          <li><b>2</b> 설정 입력</li>
-          <li><b>3</b> 코드 복사·붙여넣기</li>
+          <li><b>2</b> 설정·모의 실행</li>
+          <li><b>3</b> 저장·시트에 등록</li>
+          <li><b>4</b> 실행 URL로 실행</li>
         </ol>
+        <p className="small"><Link className="link" href="/guide">처음이라면 사용 안내 보기 ›</Link></p>
       </section>
 
       <section id="tasks" className="section">

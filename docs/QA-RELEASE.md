@@ -1,29 +1,23 @@
-# PRJ-0079 QA 및 릴리즈 기준
+# PRJ-0079 QA·릴리즈 기준
 
-- 문서 버전: 1.0.0
+- 버전: 2.0.0
 
-## 테스트 명령
+## 시험 명령
 ```bash
-python -m unittest discover -s tests -v
-python -m gasagency quote sample/requests.csv
-python -m gasagency gen dedupe
-python -m gasagency gen summary_mail
-python -m gasagency gen daily_trigger
-python -m gasagency gen form_to_sheet
+cd web && npm test           # 37개: 생성기·구문 검사·모의 실행·드라이브·OTP·통행증·등록·실행 도우미
+cd web && npx next build
+python -m pytest -q          # 13개 (CLI)
 ```
 
-## 검증 범위
-자동 테스트는 CSV 검증, 견적 계산, 위험·scope 결과, CLI 동작 및 코드 텍스트/문법 수준을 검증할 수 있다. 이것만으로 Google Apps Script 런타임 통합 테스트나 실제 고객 환경 검증이 완료된 것은 아니다.
+## 화면 점검(Playwright, 구글 API는 가짜 응답)
+첫 화면·작업 8종 모의 실행·설정·내 스크립트(저장→수정→비교→되돌리기→삭제)·등록→재등록, 휴대폰·PC 가로 넘침 없음
 
 ## 릴리즈 게이트
-- [ ] 전체 Python 테스트 통과
-- [ ] 샘플 CSV 출력 확인
-- [ ] 지원/제외 행 결과 확인
-- [ ] 계산식과 예시 단가 문서 일치
-- [ ] 코드 초안의 파괴적 동작 점검
-- [ ] 별도 Google 테스트 프로젝트에서 통합 검증
-- [ ] 운영 데이터 백업·롤백 절차 확인
-- [ ] 릴리즈 노트와 버전 태그 확인
+- [x] 웹·Python 시험 통과, 빌드 성공
+- [x] 화면 점검(휴대폰·PC)
+- [x] 소유자 실기기: 로그인·OTP·드라이브 저장·시트 등록·실행 URL 실행
+- [ ] 작업 8종 각각 실제 구글 시트에서 끝까지 실행(소유자 확인 필요)
+- [ ] 메일 실제 발송·매일 예약·설문 제출 트리거 실제 확인
 
-## 알려진 제한
-현재 고객 접수·결제·계약·작업 상태·검수·인수 포털은 미구현이다. Google 인증·배포·실행 또한 미구현이다. 따라서 본 버전은 문서와 CLI MVP 기준선이며 완성형 대행 플랫폼 출시로 표현하지 않는다.
+## 알려진 한계
+같은 OTP 30초 내 재사용 차단 없음(저장소 없음), OTP 잠금은 서버 인스턴스 단위, 모의 실행은 일부 기능만, 휴대폰 시트 앱은 「자동화」 메뉴 미표시, 다중 로그인 브라우저에서 실행 URL 오류 가능

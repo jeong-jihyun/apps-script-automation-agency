@@ -1,33 +1,38 @@
-# PRJ-0079 Google Apps Script 자동화 의뢰 분석 도구
+# PRJ-0079 시트 자동화 도우미 (Google Apps Script 자동화 도구)
 
-> 문서 기준선: v1.0.0 · 제품 유형: 내부 운영자용 Python CLI MVP
+> v2.0.0 · 개인용 반응형 웹 도구(Next.js, Vercel) + 운영자용 Python CLI(v1.0)
 
-CSV로 정리한 Apps Script 자동화 요청을 검증하고 지원 여부, 예시 견적, 위험 항목, OAuth scope 후보, 시작 코드 초안을 생성합니다.
+구글 시트 반복 업무를 앱스 스크립트 코드로 만들고, 브라우저에서 모의 실행해 본 뒤, 내 구글 시트에 등록해 **나만 여는 실행 URL**로 실행하는 도구입니다. 판매·대행용 플랫폼이 아니며 소유자 1명만 쓰도록 잠겨 있습니다.
 
-## 현재 제공 기능
-- CSV 필수 열·행 검증 및 제외 사유 출력
-- 지원 작업 분류: `dedupe`, `summary_mail`, `daily_trigger`, `form_to_sheet`
-- 예시 작업 시간·금액 추정
-- 개인정보·외부 API·메일·급행 위험 안내
-- OAuth scope 후보 및 Apps Script 코드 초안 생성
+- 운영 주소: https://apps-script-automation-agency.vercel.app
+- 사용 안내: https://apps-script-automation-agency.vercel.app/guide
+
+## 웹 기능 (`web/`)
+- 작업 8종 코드 생성: 중복 행 정리, 요약 메일, 매일 실행 예약, 설문 응답 정리, 조건 행 옮기기, 마감일 알림, 정기 백업, 맞춤 메일
+- 편집기(줄 번호) · 구문 검사(acorn, 오류 줄·칸, 위험 코드 경고) · 코드 정렬(Prettier) · 가짜 시트 모의 실행(Worker, 3초 제한, 외부 호출 차단)
+- 구글 로그인(소유자 계정만) · 내 구글 드라이브 보관(설정·스크립트·버전 기록·등록 기록, drive.file 범위)
+- 내 스크립트: 목록, 버전 기록(최대 50), 비교, 되돌리기, .gs 내보내기·가져오기
+- 시트에 등록·재등록(등록마다 인증 앱 OTP, 서버 확인) · 나만 여는 실행 URL(웹 앱, 확인 후 실행) · 시트 「자동화」 메뉴
 
 ## 빠른 시작
 ```bash
+cd web && npm install
+npm test            # node --test (37개)
+npm run build && npx next start -p 3100
+```
+서버 환경변수(Vercel, 서버 전용): `OWNER_EMAILS`, `OTP_SECRET`, `SESSION_SECRET`. 구글 OAuth 클라이언트 ID는 웹 「설정」 화면에서 넣습니다.
+
+## Python CLI (v1.0, 그대로 유지)
+```bash
 python -m pip install -r requirements.txt
 python -m gasagency quote sample/requests.csv
-python -m gasagency gen dedupe
-python -m unittest discover -s tests -v
+python -m pytest -q   # 13개
 ```
 
-## 제품 범위의 중요한 제한
-이 저장소는 고객 로그인·의뢰 접수·계약·결제·진행관리·검수·인수 기능을 갖춘 대행 플랫폼이 아닙니다. Google OAuth, Apps Script 배포·실행도 제공하지 않습니다. 견적은 예시 추정치이며 생성 코드는 검토·테스트가 필요한 초안입니다.
+## 확인한 것 / 확인하지 못한 것 (정직하게)
+- 확인: 자동 시험(웹 37개, Python 13개), 휴대폰(390px)·폴더블(720px)·PC(1280px) 화면, 소유자 휴대폰에서 실제 로그인·OTP·드라이브 저장·시트 등록·실행 URL 실행(요약 메일 작업)
+- 확인 못 함: 생성 코드 8종 대부분은 실제 구글 환경에서 끝까지 실행해 보지 않았습니다(모의 실행과 자동 시험만). 메일 실제 발송, 매일 예약 동작, 설문 제출 트리거는 실제 계정에서 확인이 필요합니다.
+- 생성 코드는 시작용 초안입니다. 사본 시트에서 먼저 시험하세요.
 
-## 공식 문서
-- [제품 기획서](docs/PRD.md)
-- [기능 정의서](docs/FUNCTIONAL-SPEC.md)
-- [기술 설계서](docs/TECHNICAL-DESIGN.md)
-- [UI/UX·디자인 시스템](docs/DESIGN-SYSTEM.md)
-- [QA·릴리즈 기준](docs/QA-RELEASE.md)
-- [변경 이력](CHANGELOG.md)
-
-향후 고객 포털 및 결제·검수 프로세스는 별도 요구사항·보안 설계·승인 후 개발합니다.
+## 문서
+[기획](docs/PRD.md) · [기능](docs/FUNCTIONAL-SPEC.md) · [기술](docs/TECHNICAL-DESIGN.md) · [디자인](docs/DESIGN-SYSTEM.md) · [QA·릴리즈](docs/QA-RELEASE.md) · [인수인계](docs/인수인계.md) · [변경 이력](CHANGELOG.md)

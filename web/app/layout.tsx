@@ -34,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="wrap">
             <p>만들어 주는 코드는 시작용 초안이며, 구글 환경에서 실행해 보지 않았습니다. 꼭 사본 시트에서 먼저 시험하세요.</p>
             <p>설정·스크립트는 이 브라우저와 내 구글 드라이브에만 저장되며, 이 사이트의 서버에는 저장하지 않습니다.</p>
+            <p><Link className="link" href="/guide">사용 안내</Link></p>
           </div>
         </footer>
         </AuthProvider>

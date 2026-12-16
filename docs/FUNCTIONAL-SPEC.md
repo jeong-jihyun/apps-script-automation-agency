@@ -1,38 +1,29 @@
 # PRJ-0079 기능 정의서
 
-- 버전: 1.0.0
-- 기준: 현재 저장소의 CLI 구현
+- 버전: 2.0.0 · CLI 기능(FR-01~10)은 v1.0 그대로
 
-| ID | 기능 | 입력 | 결과 | 상태 |
-|---|---|---|---|---|
-| FR-01 | CSV 파일 읽기 | UTF-8 CSV | 요청 행 목록 | 구현 |
-| FR-02 | 필수 열 검사 | CSV 헤더 | 누락 열 오류 | 구현 |
-| FR-03 | 행 검증 | id/client/task/sheets/flags/urgency | 유효 행 또는 제외 사유 | 구현 |
-| FR-04 | 중복 ID 검증 | id | 중복 행 제외 | 구현 |
-| FR-05 | 작업 지원 판별 | task | 지원/미지원 | 구현 |
-| FR-06 | 시간 추정 | task, sheets, 위험 플래그 | 추정 시간 | 구현 |
-| FR-07 | 금액 범위 | 추정 시간, 예시 단가 | 하한·상한 | 구현 |
-| FR-08 | 위험 표시 | 개인정보/API/메일/급행 | 위험 안내 | 구현 |
-| FR-09 | 권한 후보 | task, external_api | OAuth scope 후보 | 구현 |
-| FR-10 | 코드 초안 생성 | 지원 task | .gs 텍스트 | 구현 |
-| FR-11 | 고객 의뢰 접수 | 웹 폼 | 접수 레코드 | 미구현 |
-| FR-12 | 견적 승인·결제 | 고객 승인/결제정보 | 계약·결제 상태 | 미구현 |
-| FR-13 | 개발·검수·인수 | 작업·테스트 증적 | 인수 기록 | 미구현 |
+| ID | 기능 | 화면/위치 | 상태 |
+|---|---|---|---|
+| W-01 | 작업 8종 목록·상세(권한·주의) | `/`, `/tasks/[id]` | 구현 |
+| W-02 | 설정 입력·검증 → 코드 생성 | 작업 상세 ① | 구현 |
+| W-03 | 편집기·구문 검사·코드 정렬·복사 | 작업 상세 ②, 내 스크립트 | 구현 |
+| W-04 | 가짜 시트 모의 실행(시트·메일·예약 기록) | 작업 상세 ③ | 구현 |
+| W-05 | 구글 로그인·소유자 확인 | `/settings` | 구현 |
+| W-06 | 클라이언트 ID 관리(브라우저+드라이브 기록) | `/settings` | 구현 |
+| W-07 | Apps Script API 점검(불확실하면 확인 안내) | `/settings` | 구현 |
+| W-08 | 자주 쓰는 시트 목록 | `/settings` | 구현 |
+| W-09 | OTP 확인(인증 앱, 서버) | `/settings`, 등록 화면 | 구현 |
+| W-10 | 내 스크립트 저장·목록·이름 변경·삭제(휴지통) | `/scripts` | 구현 |
+| W-11 | 버전 기록·비교·되돌리기·.gs 내보내기/가져오기 | `/scripts/edit` | 구현 |
+| W-12 | 시트에 등록·재등록(다른 파일 보존) | `/scripts/edit` | 구현 |
+| W-13 | 나만 여는 실행 URL(확인 후 실행), 시트 「자동화」 메뉴 | 등록 시 생성 | 구현 |
+| W-14 | 사용 안내·자주 생기는 일 | `/guide` | 구현 |
 
-## CSV 계약
-필수 열: `id, client, task, sheets, external_api, personal_data, urgency`.
+## 작업 8종 (id → 기본 실행 함수)
+dedupe→dedupeRows · summary_mail→sendSummary · daily_trigger→installDailyTrigger · form_to_sheet→installFormTrigger · move_rows→moveRows · deadline_mail→sendDeadlineReminders(예약: installSendDeadlineRemindersTrigger) · backup→backupNow(예약: installBackupNowTrigger) · mail_merge→sendMailMerge
 
-- task: `dedupe`, `summary_mail`, `daily_trigger`, `form_to_sheet`
-- sheets: 1 이상의 정수
-- external_api, personal_data: 0 또는 1
-- urgency: `normal` 또는 `rush`
-- id: 빈 값 및 파일 내 중복 불가
-- UTF-8 BOM 입력 허용
-
-## 위험 및 수용 기준
-- 파일 헤더 누락은 파일 수준 오류로 처리한다.
-- 행 값 오류는 행 번호와 사유를 표시하고 해당 행을 제외한다.
-- 견적 결과에는 예시 추정임을 표시한다.
-- scope 결과에는 후보임을 표시한다.
-- 생성 코드에는 운영 적용 전 리뷰·백업·테스트 필요성을 고지한다.
-- 미구현 기능을 구현 완료로 표시하지 않는다.
+## 수용 기준
+- 메일 작업은 기본 시험 모드(DRY_RUN=true)
+- 예약 작업은 자기 함수 예약만 교체(다른 예약 보존)
+- 삭제 동작(중복 정리·행 옮기기·백업 정리)은 복사/백업 후 아래 행부터 삭제, 이 도구가 만든 백업 이름만 정리
+- 생성 코드 머리말에 "구글 환경에서 실행해 보지 않은 초안" 문구 유지

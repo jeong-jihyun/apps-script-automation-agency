@@ -1,6 +1,6 @@
 ---
 name: apps-script-automation-agency
-description: 앱스 스크립트 자동화 의뢰 CSV에서 견적 범위·위험·권한 목록을 만들고 시작용 .gs 뼈대를 출력하는 도구(배포 없음). 사용자가 구글 앱스 스크립트 자동화 대행 도구 개발을 요청할 때 사용.
+description: 구글 시트 자동화 코드를 만들고 모의 실행·버전 관리 후 내 시트에 등록해 나만 여는 URL로 실행하는 개인용 웹 도구(web/)와 의뢰 CSV 점검 CLI(gasagency/). 이 저장소 작업 시 사용.
 ---
 # PRJ-0079 구글 앱스 스크립트 자동화 대행 (의뢰 점검·견적 도구)
-`python -m gasagency quote 의뢰.csv`. 한계는 README 참고.
+웹: https://apps-script-automation-agency.vercel.app (안내 /guide). CLI: `python -m gasagency quote 의뢰.csv`. 진행 상황은 docs/인수인계.md, 한계는 README 참고.

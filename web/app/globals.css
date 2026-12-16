@@ -173,3 +173,12 @@ ul.msg { padding: 10px 12px 10px 30px; }
 .confirm .sub { margin-top: 0; }
 .confirm .fld-bool { margin-top: 8px; }
 .fld select { margin-bottom: 4px; }
+
+/* 7단계: 사용 안내 */
+.steps-list { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+.steps-list li b { display: block; color: var(--navy); }
+.steps-list li span { font-size: 15px; }
+.faq { border-bottom: 1px solid var(--border); padding: 10px 0; }
+.faq summary { cursor: pointer; font-weight: 600; color: var(--navy); min-height: 28px; }
+.faq p { margin: 6px 0 0; font-size: 15px; }
+.hero .small { margin: 12px 0 0; }
