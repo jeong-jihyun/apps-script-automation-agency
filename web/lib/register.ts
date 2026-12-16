@@ -2,7 +2,7 @@
 // 재등록 때는 같은 프로젝트의 다른 파일은 그대로 두고, 이 도구가 만든 파일만 바꾼다.
 // 실행 URL: 매니페스트에 webapp(접근: 나만, 실행: 배포자)을 넣고 버전을 만든 뒤 배포를 만들거나(처음) 갱신(같은 URL 유지)한다.
 import { checkSyntax } from "./syntax.ts";
-import { buildRunner, runnerPlan, RUNNER_FILE } from "./runner.ts";
+import { buildRunner, propertyKeys, runnerPlan, RUNNER_FILE } from "./runner.ts";
 
 export const OUR_FILE = "시트자동화도우미";
 const API = "https://script.googleapis.com/v1/projects";
@@ -100,7 +100,7 @@ export async function registerScript(inp: RegisterInput, f: typeof fetch = fetch
     ...others,
     { name: OUR_FILE, type: "SERVER_JS", source: inp.code },
   ];
-  if (plan.web || plan.menu) next.push({ name: RUNNER_FILE, type: "SERVER_JS", source: buildRunner({ entry: inp.entry, web: plan.web, menu: plan.menu, ui: inp.kind, needsSheet: /SpreadsheetApp\.getActive/.test(inp.code) }) });
+  if (plan.web || plan.menu) next.push({ name: RUNNER_FILE, type: "SERVER_JS", source: buildRunner({ entry: inp.entry, web: plan.web, menu: plan.menu, ui: inp.kind, needsSheet: /SpreadsheetApp\.getActive/.test(inp.code), ...propertyKeys(inp.code) }) });
   await call(`${API}/${scriptId}/content`, { method: "PUT", body: JSON.stringify({ files: next }) });
 
   let deploymentId = inp.deploymentId;

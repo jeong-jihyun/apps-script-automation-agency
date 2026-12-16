@@ -2,10 +2,10 @@
 // 실행 URL은 열자마자 실행하지 않고 [▶ 실행] 버튼을 한 번 더 눌러야 실행된다(실수 방지).
 export const RUNNER_FILE = "시트자동화도우미_실행";
 
-export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string; needsSheet?: boolean };
+export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string; needsSheet?: boolean; keys?: string[]; selfKeys?: string[] };
 const UI_APP: Record<string, string> = { sheet: "SpreadsheetApp", doc: "DocumentApp", slides: "SlidesApp", form: "FormApp" };
 
-export function buildRunner({ entry, web, menu, ui = "sheet", needsSheet = false }: RunnerOpts): string {
+export function buildRunner({ entry, web, menu, ui = "sheet", needsSheet = false, keys = [], selfKeys = [] }: RunnerOpts): string {
   const app = UI_APP[ui] ?? "SpreadsheetApp";
   const parts: string[] = [`/**
  * 시트 자동화 도우미가 만든 실행 도우미입니다. 재등록할 때 이 파일은 다시 덮어씁니다.
@@ -14,6 +14,49 @@ export function buildRunner({ entry, web, menu, ui = "sheet", needsSheet = false
 var SAH_ENTRY = ${JSON.stringify(entry)};
 var SAH_SHEET = ${ui === "sheet" ? "true" : "false"}; // 시트에 붙인 스크립트인지
 var SAH_NEEDS_SHEET = ${needsSheet || ui === "sheet" ? "true" : "false"}; // 코드가 '지금 시트'를 쓰는지
+
+var SAH_KEYS = ${JSON.stringify(keys)}; // 코드가 읽는 스크립트 속성(설정값) 이름
+var SAH_SELF_KEYS = ${JSON.stringify(selfKeys)}; // 그중 코드가 스스로 저장하는 값
+
+// ---- 설정값(스크립트 속성) 넣기: 값은 구글 안에서만 저장되고, 화면에는 '설정됨'만 보입니다 ----
+function sahPropStatus() {
+  var p = PropertiesService.getScriptProperties();
+  return SAH_KEYS.map(function (k) { return { key: k, set: !!p.getProperty(k), self: SAH_SELF_KEYS.indexOf(k) >= 0 }; });
+}
+function sahSaveProps(values) {
+  var p = PropertiesService.getScriptProperties();
+  Object.keys(values || {}).forEach(function (k) {
+    if (SAH_KEYS.indexOf(k) < 0) return; // 목록에 있는 이름만 저장
+    var v = String(values[k] || '').trim();
+    if (v) p.setProperty(k, v);
+  });
+  return sahPropStatus();
+}
+function sahDeleteProp(k) {
+  if (SAH_KEYS.indexOf(k) >= 0) PropertiesService.getScriptProperties().deleteProperty(k);
+  return sahPropStatus();
+}
+function sahSetupHtml_(backUrl) {
+  var rows = sahPropStatus().map(function (s) {
+    return '<div style="margin:12px 0"><label style="font-weight:bold">' + sahEsc_(s.key) + '</label> ' +
+      '<span id="st_' + sahEsc_(s.key) + '" style="font-size:13px;padding:2px 8px;border-radius:6px;background:' + (s.set ? '#E3F2F1;color:#167C78">설정됨' : '#FDF6E7;color:#B7791F">없음') + '</span>' +
+      (s.self ? '<div style="font-size:13px;color:#5B6B77">코드가 스스로 저장하는 값입니다. 보통 비워 두세요.</div>' : '') +
+      '<input type="password" autocomplete="off" data-k="' + sahEsc_(s.key) + '" placeholder="새 값 (비우면 그대로)" style="display:block;width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin-top:6px;border:1px solid #D8E0E5;border-radius:10px">' +
+      (s.set ? '<button onclick="del(&quot;' + sahEsc_(s.key) + '&quot;)" style="margin-top:6px;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid #F1C4BF;background:#fff;color:#B42318">지우기</button>' : '') +
+      '</div>';
+  }).join('');
+  return '<div style="font-family:sans-serif;padding:20px;max-width:640px;margin:auto;line-height:1.6">' +
+    '<h2 style="color:#172B3A">🔑 설정값 넣기</h2>' +
+    '<p style="font-size:14px;color:#5B6B77">API 키 같은 값은 이 스크립트의 「스크립트 속성」에만 저장됩니다. 저장한 값은 다시 보여 주지 않습니다.</p>' +
+    (rows || '<p>이 코드는 설정값을 쓰지 않습니다.</p>') +
+    (rows ? '<button onclick="save()" style="background:#167C78;color:#fff;border:0;padding:12px 20px;border-radius:10px;font-size:16px;font-weight:bold">저장</button> ' : '') +
+    (backUrl ? '<a href="' + sahEsc_(backUrl) + '" target="_top" style="margin-left:8px">‹ 실행 화면으로</a>' : '') +
+    '<p id="msg" style="font-weight:bold"></p></div>' +
+    '<script>function show(st){st.forEach(function(s){var e=document.getElementById("st_"+s.key);if(e){e.textContent=s.set?"설정됨":"없음";e.style.background=s.set?"#E3F2F1":"#FDF6E7";e.style.color=s.set?"#167C78":"#B7791F";}});}' +
+    'function save(){var v={};document.querySelectorAll("input[data-k]").forEach(function(i){if(i.value)v[i.dataset.k]=i.value;});' +
+    'document.getElementById("msg").textContent="저장 중…";google.script.run.withSuccessHandler(function(st){show(st);document.querySelectorAll("input[data-k]").forEach(function(i){i.value="";});document.getElementById("msg").textContent="저장했습니다.";}).withFailureHandler(function(e){document.getElementById("msg").textContent="오류: "+e.message;}).sahSaveProps(v);}' +
+    'function del(k){if(!confirm(k+" 값을 지울까요?"))return;google.script.run.withSuccessHandler(function(st){show(st);document.getElementById("msg").textContent=k+" 값을 지웠습니다.";}).sahDeleteProp(k);}</script>';
+}
 
 // 어디에 연결된 스크립트인지 알려 줍니다(문제 진단용).
 function sahWhere_() {
@@ -63,6 +106,10 @@ function doGet(e) {
     return '<a href="' + sahEsc_(href) + '" target="_top" style="display:inline-block;background:#167C78;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:bold;margin:0 8px 8px 0">' + sahEsc_(label) + '</a>';
   };
   var sheetParam = e && e.parameter && e.parameter.sheet ? String(e.parameter.sheet) : '';
+  if (e && e.parameter && e.parameter.setup === '1') {
+    return HtmlService.createHtmlOutput(sahSetupHtml_(url)).setTitle('설정값 넣기')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
   var where = sahWhere_();
   if (!where.ok) {
     return HtmlService.createHtmlOutput(box + '<h2 style="color:#B42318">⚠ 시트에 연결되지 않음</h2><p>' + sahEsc_(where.text) + '</p>' +
@@ -80,7 +127,12 @@ function doGet(e) {
     } else {
       buttons = '<p>' + btn(url + '?run=1', '▶ 실행') + '</p>';
     }
-    html = box + '<h2 style="color:#172B3A">시트 자동화 도우미</h2>' +
+    var st = sahPropStatus().filter(function (x) { return !x.self; });
+    var missing = st.filter(function (x) { return !x.set; }).length;
+    var keyBox = st.length ? '<p style="background:' + (missing ? '#FDF6E7' : '#E3F2F1') + ';padding:12px;border-radius:8px">' +
+      (missing ? '⚠ 먼저 넣어야 할 설정값이 ' + missing + '개 있습니다. ' : '✅ 설정값이 모두 들어 있습니다. ') +
+      '<a href="' + sahEsc_(url) + '?setup=1" target="_top">🔑 설정값 넣기</a></p>' : '';
+    html = box + '<h2 style="color:#172B3A">시트 자동화 도우미</h2>' + keyBox +
       '<p>실행할 함수: <b>' + sahEsc_(SAH_ENTRY) + '</b>' + (where.text ? '<br>' + sahEsc_(where.text) : '') + '</p>' + buttons +
       '<p style="color:#5B6B77;font-size:14px">이 주소는 나만 열 수 있습니다. 선택한 칸이 필요한 코드는 PC에서 파일을 열고 「자동화」 메뉴로 실행하세요.</p></div>';
   } else {
@@ -105,7 +157,13 @@ function doGet(e) {
   if (menu) parts.push(`
 // 파일 위쪽에 '자동화' 메뉴를 붙입니다(PC·브라우저에서 보임).
 function onOpen() {
-  ${app}.getUi().createMenu('자동화').addItem('실행: ' + SAH_ENTRY, 'sahRunFromMenu').addToUi();
+  var m = ${app}.getUi().createMenu('자동화').addItem('실행: ' + SAH_ENTRY, 'sahRunFromMenu');
+  if (SAH_KEYS.length) m.addItem('🔑 설정값 넣기', 'sahSetupFromMenu');
+  m.addToUi();
+}
+
+function sahSetupFromMenu() {
+  ${app}.getUi().showModalDialog(HtmlService.createHtmlOutput(sahSetupHtml_('')).setWidth(480).setHeight(520), '설정값 넣기');
 }
 
 function sahRunFromMenu() {
@@ -147,3 +205,12 @@ export const DEFAULT_ENTRY: Record<string, string> = {
   backup: "backupNow",
   mail_merge: "sendMailMerge",
 };
+
+/** 코드가 읽는 스크립트 속성 이름과, 코드가 스스로 저장하는 이름. */
+export function propertyKeys(code: string) {
+  const read = [...new Set([...code.matchAll(/getProperty\(\s*['"]([A-Za-z0-9_]+)['"]\s*\)/g)].map((m) => m[1]))];
+  const set = new Set([...code.matchAll(/setProperty\(\s*['"]([A-Za-z0-9_]+)['"]/g)].map((m) => m[1]));
+  // 예시 글자('여기에…')를 저장하는 코드는 사용자가 넣을 값으로 본다
+  const placeholder = new Set([...code.matchAll(/setProperty\(\s*['"]([A-Za-z0-9_]+)['"]\s*,\s*['"][^'"]*여기에/g)].map((m) => m[1]));
+  return { keys: read, selfKeys: read.filter((k) => set.has(k) && !placeholder.has(k)) };
+}

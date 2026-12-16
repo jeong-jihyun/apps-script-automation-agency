@@ -5,7 +5,7 @@ import { useAuth } from "./AuthProvider";
 import { ScriptStore, type ScriptDoc } from "@/lib/scriptStore";
 import { emptySettings, SETTINGS_FILE, type Settings } from "@/lib/driveStore";
 import { KIND_LABEL, missingScopes, openFileUrl, parseTargetUrl, type TargetKind } from "@/lib/google";
-import { DEFAULT_ENTRY, runnableFunctions } from "@/lib/runner";
+import { DEFAULT_ENTRY, propertyKeys, runnableFunctions } from "@/lib/runner";
 import { getTask } from "@/lib/tasks";
 import CopyButton from "./CopyButton";
 import { checkSyntax } from "@/lib/syntax";
@@ -36,6 +36,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
   const syn = useMemo(() => checkSyntax(latest.code), [latest.code]);
   const warnings = syn.warnings;
   const fns = useMemo(() => runnableFunctions(syn.functions), [syn.functions]);
+  const userKeys = useMemo(() => { const p = propertyKeys(latest.code); return p.keys.filter((k) => !p.selfKeys.includes(k)); }, [latest.code]);
   const lacking = token ? missingScopes(token) : [];
   useEffect(() => {
     const prev = doc.registrations.find((r) => r.sheetId === target?.sheetId);
@@ -120,6 +121,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
                 <div className="small-inline muted">{when(r.registeredAt)}{r.entry ? ` · 실행 함수 ${r.entry}` : ""}{r.menu ? " · 메뉴 있음" : ""}</div></div>
               <div className="ver-btns">
                 {r.webAppUrl && <a className="btn btn-sm btn-primary" href={r.webAppUrl} target="_blank" rel="noreferrer">▶ 실행 URL</a>}
+                {r.webAppUrl && userKeys.length > 0 && <a className="btn btn-sm" href={`${r.webAppUrl}?setup=1`} target="_blank" rel="noreferrer">🔑 설정값 넣기</a>}
                 {r.webAppUrl && <CopyButton text={r.webAppUrl} label="URL 복사" />}
                 <a className="btn btn-sm" href={editorUrl(r.scriptId)} target="_blank" rel="noreferrer">편집기 열기</a>
                 {r.kind !== "standalone" && <a className="btn btn-sm" href={openFileUrl(r.kind, r.sheetId)} target="_blank" rel="noreferrer">{KIND_LABEL[r.kind ?? "sheet"]} 열기</a>}
@@ -130,6 +132,9 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
         </ul>
       )}
 
+      {userKeys.length > 0 && (
+        <p className="msg msg-warn">이 코드는 설정값 <b>{userKeys.join(", ")}</b>이(가) 필요합니다. 등록한 뒤 <b>🔑 설정값 넣기</b>를 눌러 넣으세요. 값은 구글 안에만 저장되고 이 사이트·드라이브에는 남지 않습니다. 코드에 직접 적지 마세요.</p>
+      )}
       {dirty && <p className="msg msg-warn">저장 안 된 변경이 있습니다. 등록은 마지막으로 저장한 v{latest.v}로 합니다. 고친 내용을 올리려면 먼저 새 버전으로 저장하세요.</p>}
 
       {!target ? (

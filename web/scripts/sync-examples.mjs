@@ -45,10 +45,21 @@ function kinds(code) {
 function settingsNeeded(code) {
   const get = [...code.matchAll(/getProperty\(\s*['"]([A-Za-z0-9_]+)['"]\s*\)/g)].map((m) => m[1]);
   const set = new Set([...code.matchAll(/setProperty\(\s*['"]([A-Za-z0-9_]+)['"]/g)].map((m) => m[1]));
-  return [...new Set(get)].filter((k) => !set.has(k));
+  const placeholder = new Set([...code.matchAll(/setProperty\(\s*['"]([A-Za-z0-9_]+)['"]\s*,\s*['"][^'"]*여기에/g)].map((m) => m[1]));
+  return [...new Set(get)].filter((k) => !set.has(k) || placeholder.has(k));
 }
 
-function entryOf(readme, fns) {
+// 예시 글자('여기에…')를 저장하는 함수는 그대로 실행하면 안 되므로 기본 실행 함수에서 뺀다.
+function placeholderFns(code) {
+  const out = new Set();
+  for (const m of code.matchAll(/function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{([\s\S]*?)\n\}/g))
+    if (/setProperty\([^)]*여기에/.test(m[2])) out.add(m[1]);
+  return out;
+}
+
+function entryOf(readme, fns, code) {
+  const skip = placeholderFns(code);
+  fns = fns.filter((f) => !skip.has(f));
   for (const m of readme.matchAll(/`([A-Za-z_$][\w$]*)`/g)) if (fns.includes(m[1])) return m[1];
   return fns.find((f) => !f.endsWith("_") && !/^(onOpen|onEdit|doGet|doPost|onFormSubmit)$/.test(f)) ?? fns[0] ?? "";
 }
@@ -77,7 +88,7 @@ for (const d of dirs) {
     needsKey: settings.some((k) => /KEY|TOKEN|SECRET/.test(k)), settings,
     usesActiveSheet: /getActiveSheet\(\)/.test(code),
     needsSelection: /getActiveRange|getSelection|getActiveCell|getCurrentCell|getCursor/.test(code),
-    syntaxOk: fns !== null, functions: fns ?? [], entry: fns ? entryOf(readme, fns) : "",
+    syntaxOk: fns !== null, functions: fns ?? [], entry: fns ? entryOf(readme, fns, code) : "",
     source: `${SOURCE_REPO}/tree/main/${encodeURIComponent(d)}`,
   };
   index.push(item);

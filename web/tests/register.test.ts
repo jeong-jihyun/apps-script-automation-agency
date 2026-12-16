@@ -21,7 +21,7 @@ test("실행 도우미 코드는 문법이 맞고, 확인 후 실행·나만 접
   const src = buildRunner({ entry: "sendSummary", web: true, menu: true });
   const c = checkSyntax(src);
   assert.ok(c.ok, c.message);
-  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahEsc_", "sahHint_", "sahRun_", "sahRunFromMenu", "sahWhere_"].sort());
+  assert.deepEqual(c.functions.sort(), ["doGet", "onOpen", "sahDeleteProp", "sahEsc_", "sahHint_", "sahPropStatus", "sahRun_", "sahRunFromMenu", "sahSaveProps", "sahSetupFromMenu", "sahSetupHtml_", "sahWhere_"].sort());
   assert.match(src, /run !== '1'/);
   assert.match(src, /구글 환경에서 실행해 보지 않은 초안/);
   assert.deepEqual(runnerPlan(["doGet"], { web: true, menu: true }), { web: false, menu: true, notes: ["코드에 이미 doGet이 있어 실행 URL은 만들지 않았습니다."] });
@@ -115,4 +115,16 @@ test("실행 도우미: 시트를 쓰는 코드를 단독 등록하면 '시트�
   assert.match(src, /var SAH_NEEDS_SHEET = true/);
   assert.match(src, /어떤 구글 시트에도 연결되어 있지 않습니다/);
   assert.match(buildRunner({ entry: "a", web: true, menu: false, ui: "standalone" }), /var SAH_NEEDS_SHEET = false/);
+});
+
+test("설정값 넣기: 읽는 키 목록, 스스로 저장하는 키 구분, 예시 글자 저장은 사용자 입력값으로", async () => {
+  const { propertyKeys } = await import("../lib/runner.ts");
+  const code150 = "function saveSecret(){ PropertiesService.getScriptProperties().setProperty('MY_SECRET', '여기에-비밀값'); }\nfunction useSecret(){ return PropertiesService.getScriptProperties().getProperty('MY_SECRET'); }";
+  assert.deepEqual(propertyKeys(code150), { keys: ["MY_SECRET"], selfKeys: [] });
+  const counter = "function f(){ const p=PropertiesService.getScriptProperties(); const n=Number(p.getProperty('COUNT')||0); p.setProperty('COUNT', String(n+1)); return p.getProperty('CLAUDE_API_KEY'); }";
+  assert.deepEqual(propertyKeys(counter), { keys: ["COUNT", "CLAUDE_API_KEY"], selfKeys: ["COUNT"] });
+  const src = buildRunner({ entry: "useSecret", web: true, menu: true, ui: "sheet", keys: ["MY_SECRET"] });
+  assert.ok(checkSyntax(src).ok);
+  assert.match(src, /setup === '1'/);
+  assert.match(src, /SAH_KEYS\.indexOf\(k\) < 0\) return/); // 목록 밖 이름은 저장 안 함
 });
