@@ -1,0 +1,53 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import CodeEditor from "./CodeEditor";
+import SaveToMine from "./SaveToMine";
+import { MiniMarkdown } from "@/lib/miniMarkdown";
+import { KIND_LABEL } from "@/lib/google";
+import type { ExampleDetail } from "@/lib/examples";
+
+export default function ExampleView() {
+  const id = (useSearchParams().get("id") ?? "").replace(/\D/g, "").slice(0, 3);
+  const [ex, setEx] = useState<ExampleDetail | null | undefined>(undefined);
+  const [code, setCode] = useState("");
+  useEffect(() => {
+    if (!id) { setEx(null); return; }
+    fetch(`/examples/${id}.json`).then((r) => (r.ok ? r.json() : null)).then((d: ExampleDetail | null) => { setEx(d); if (d) setCode(d.code); }).catch(() => setEx(null));
+  }, [id]);
+  if (ex === undefined) return <p className="muted">불러오는 중…</p>;
+  if (!ex) return <section className="panel"><p>예제를 찾을 수 없습니다.</p><Link className="link" href="/examples">예제 모음</Link></section>;
+
+  return (
+    <>
+      <Link href="/examples" className="back">‹ 예제 모음</Link>
+      <h1><span className="ex-no-inline">{ex.id}</span> {ex.title}</h1>
+      <p className="tags">
+        <span className="tag">붙일 곳: {KIND_LABEL[ex.container]}</span>
+        {ex.kinds.map((k) => <span key={k} className="tag tag-mute">{k}</span>)}
+        {ex.entry && <span className="tag tag-mute">실행 함수 {ex.entry}</span>}
+      </p>
+      <div className="builder">
+        {ex.settings.length > 0 && (
+          <section className="panel warn">
+            <h2>먼저 넣어야 할 값</h2>
+            <ul className="plain">{ex.settings.map((s) => <li key={s}><span className="tag tag-warn">스크립트 속성</span> <code>{s}</code></li>)}</ul>
+            <p className="small">등록한 뒤 구글 편집기 <b>프로젝트 설정(톱니바퀴) → 스크립트 속성</b>에 직접 넣으세요. API 키는 이 사이트에 입력하거나 저장하지 않습니다.</p>
+          </section>
+        )}
+        <section className="panel">
+          <h2>코드</h2>
+          <CodeEditor value={code} onChange={setCode} extra={
+            <SaveToMine taskId={`example:${ex.id}`} config={{ exampleId: ex.id, entry: ex.entry, container: ex.container }} code={code} defaultName={`${ex.id} ${ex.title}`.slice(0, 60)} />
+          } />
+          <p className="muted small">저장한 뒤 「내 스크립트」에서 {KIND_LABEL[ex.container]}{ex.container === "standalone" ? "" : "에"} 등록하면 나만 여는 실행 URL이 생깁니다. 예제 코드는 원본 그대로이며 구글 환경에서 실행해 보지 않았습니다.</p>
+        </section>
+        <section className="panel">
+          <h2>설명 <a className="link small-link" href={ex.source} target="_blank" rel="noreferrer">원본 보기</a></h2>
+          <MiniMarkdown src={ex.readme.replace(/^#\s+.*\n/, "")} />
+        </section>
+      </div>
+    </>
+  );
+}

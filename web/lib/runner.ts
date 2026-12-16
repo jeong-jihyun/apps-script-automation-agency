@@ -2,9 +2,11 @@
 // 실행 URL은 열자마자 실행하지 않고 [▶ 실행] 버튼을 한 번 더 눌러야 실행된다(실수 방지).
 export const RUNNER_FILE = "시트자동화도우미_실행";
 
-export type RunnerOpts = { entry: string; web: boolean; menu: boolean };
+export type RunnerOpts = { entry: string; web: boolean; menu: boolean; ui?: string };
+const UI_APP: Record<string, string> = { sheet: "SpreadsheetApp", doc: "DocumentApp", slides: "SlidesApp", form: "FormApp" };
 
-export function buildRunner({ entry, web, menu }: RunnerOpts): string {
+export function buildRunner({ entry, web, menu, ui = "sheet" }: RunnerOpts): string {
+  const app = UI_APP[ui] ?? "SpreadsheetApp";
   const parts: string[] = [`/**
  * 시트 자동화 도우미가 만든 실행 도우미입니다. 재등록할 때 이 파일은 다시 덮어씁니다.
  * ⚠ 구글 환경에서 실행해 보지 않은 초안입니다. 사본 시트에서 먼저 시험하세요.
@@ -52,13 +54,13 @@ function doGet(e) {
 }
 `);
   if (menu) parts.push(`
-// 시트 위쪽에 '자동화' 메뉴를 붙입니다(PC·브라우저에서 보임).
+// 파일 위쪽에 '자동화' 메뉴를 붙입니다(PC·브라우저에서 보임).
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('자동화').addItem('실행: ' + SAH_ENTRY, 'sahRunFromMenu').addToUi();
+  ${app}.getUi().createMenu('자동화').addItem('실행: ' + SAH_ENTRY, 'sahRunFromMenu').addToUi();
 }
 
 function sahRunFromMenu() {
-  var ui = SpreadsheetApp.getUi();
+  var ui = ${app}.getUi();
   try {
     var r = sahRun_();
     ui.alert('실행했습니다', r.log || '완료', ui.ButtonSet.OK);

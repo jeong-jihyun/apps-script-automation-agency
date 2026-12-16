@@ -13,6 +13,7 @@ type GFile = { name: string; type: string; source: string };
 export type RegisterInput = {
   token: string; sheetId: string; title: string; code: string;
   scriptId?: string; deploymentId?: string; entry: string; web: boolean; menu: boolean;
+  kind: "sheet" | "doc" | "slides" | "form" | "standalone";
 };
 export type RegisterResult = {
   scriptId: string; editorUrl: string; created: boolean;
@@ -36,8 +37,12 @@ function koMessage(status: number, msg: string) {
   return msg || `구글 요청 실패 (${status})`;
 }
 
+const KINDS = ["sheet", "doc", "slides", "form", "standalone"] as const;
+
 export function validateInput(b: Record<string, unknown>): RegisterInput {
-  if (typeof b.sheetId !== "string" || !ID.test(b.sheetId)) throw new RegisterError(400, "시트 주소가 올바르지 않습니다.");
+  const kind = (KINDS as readonly string[]).includes(String(b.kind ?? "sheet")) ? (String(b.kind ?? "sheet") as RegisterInput["kind"]) : null;
+  if (!kind) throw new RegisterError(400, "등록할 곳 종류가 올바르지 않습니다.");
+  if (kind === "standalone" ? b.sheetId !== "standalone" : (typeof b.sheetId !== "string" || !ID.test(b.sheetId))) throw new RegisterError(400, "파일 주소가 올바르지 않습니다.");
   for (const k of ["scriptId", "deploymentId"] as const)
     if (b[k] !== undefined && b[k] !== null && (typeof b[k] !== "string" || !ID.test(b[k] as string))) throw new RegisterError(400, "스크립트 정보가 올바르지 않습니다.");
   if (typeof b.code !== "string" || !b.code.trim() || b.code.length > 200_000) throw new RegisterError(400, "코드가 비었거나 너무 깁니다.");
@@ -47,7 +52,7 @@ export function validateInput(b: Record<string, unknown>): RegisterInput {
   if (!IDENT.test(entry) || !c.functions.includes(entry)) throw new RegisterError(400, "실행할 함수를 코드에서 찾을 수 없습니다.");
   const title = String(b.title ?? "").replace(/[\u0000-\u001f]/g, "").trim().slice(0, 80) || "시트 자동화 도우미";
   return {
-    token: String(b.token ?? ""), sheetId: b.sheetId, title, code: b.code,
+    token: String(b.token ?? ""), sheetId: b.sheetId as string, title, code: b.code, kind,
     scriptId: (b.scriptId as string) || undefined, deploymentId: (b.deploymentId as string) || undefined,
     entry, web: b.web !== false, menu: b.menu !== false,
   };
@@ -67,10 +72,15 @@ export async function registerScript(inp: RegisterInput, f: typeof fetch = fetch
 
   if (scriptId) {
     const meta = await call<{ parentId?: string }>(`${API}/${scriptId}`);
-    if (meta.parentId && meta.parentId !== inp.sheetId) throw new RegisterError(400, "이 스크립트는 다른 시트에 연결되어 있습니다.");
+    const want = inp.kind === "standalone" ? undefined : inp.sheetId;
+    if ((meta.parentId ?? undefined) !== want && !(meta.parentId === undefined && want === undefined)) {
+      if (meta.parentId && meta.parentId !== want) throw new RegisterError(400, "이 스크립트는 다른 파일에 연결되어 있습니다.");
+      if (!meta.parentId && want) throw new RegisterError(400, "이 스크립트는 파일에 연결되지 않은 단독 스크립트입니다.");
+    }
     files = (await call<{ files?: GFile[] }>(`${API}/${scriptId}/content`)).files ?? [];
   } else {
-    scriptId = (await call<{ scriptId: string }>(API, { method: "POST", body: JSON.stringify({ title: inp.title, parentId: inp.sheetId }) })).scriptId;
+    const body = inp.kind === "standalone" ? { title: inp.title } : { title: inp.title, parentId: inp.sheetId };
+    scriptId = (await call<{ scriptId: string }>(API, { method: "POST", body: JSON.stringify(body) })).scriptId;
     created = true;
   }
 
@@ -78,7 +88,7 @@ export async function registerScript(inp: RegisterInput, f: typeof fetch = fetch
   const others = files.filter((x) => ![OUR_FILE, RUNNER_FILE, "appsscript"].includes(x.name));
   const userFns = [inp.code, ...others.filter((x) => x.type === "SERVER_JS").map((x) => x.source)]
     .flatMap((src) => { const c = checkSyntax(src); return c.ok ? c.functions : []; });
-  const plan = runnerPlan(userFns, { web: inp.web, menu: inp.menu });
+  const plan = runnerPlan(userFns, { web: inp.web, menu: inp.menu && inp.kind !== "standalone" });
 
   let manifest: Record<string, unknown> = { ...BASE_MANIFEST };
   const old = files.find((x) => x.name === "appsscript");
@@ -90,7 +100,7 @@ export async function registerScript(inp: RegisterInput, f: typeof fetch = fetch
     ...others,
     { name: OUR_FILE, type: "SERVER_JS", source: inp.code },
   ];
-  if (plan.web || plan.menu) next.push({ name: RUNNER_FILE, type: "SERVER_JS", source: buildRunner({ entry: inp.entry, web: plan.web, menu: plan.menu }) });
+  if (plan.web || plan.menu) next.push({ name: RUNNER_FILE, type: "SERVER_JS", source: buildRunner({ entry: inp.entry, web: plan.web, menu: plan.menu, ui: inp.kind }) });
   await call(`${API}/${scriptId}/content`, { method: "PUT", body: JSON.stringify({ files: next }) });
 
   let deploymentId = inp.deploymentId;

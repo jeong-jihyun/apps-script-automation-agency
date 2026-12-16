@@ -6,10 +6,10 @@ import { ScriptStore } from "@/lib/scriptStore";
 import { getTask } from "@/lib/tasks";
 
 /** 지금 코드를 '내 스크립트'(드라이브)에 새로 저장하는 버튼. */
-export default function SaveToMine({ taskId, config, code }: { taskId: string; config: Record<string, unknown> | null; code: string }) {
+export default function SaveToMine({ taskId, config, code, defaultName }: { taskId: string; config: Record<string, unknown> | null; code: string; defaultName?: string }) {
   const { token, allowed, store } = useAuth();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState(getTask(taskId)?.name ?? "내 스크립트");
+  const [name, setName] = useState(defaultName ?? getTask(taskId)?.name ?? "내 스크립트");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; id?: string } | null>(null);
 

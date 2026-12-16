@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthProvider";
 import { ScriptStore, type ScriptDoc } from "@/lib/scriptStore";
 import { emptySettings, SETTINGS_FILE, type Settings } from "@/lib/driveStore";
-import { missingScopes, sheetIdFromUrl } from "@/lib/google";
+import { KIND_LABEL, missingScopes, openFileUrl, parseTargetUrl, type TargetKind } from "@/lib/google";
 import { DEFAULT_ENTRY, runnableFunctions } from "@/lib/runner";
 import CopyButton from "./CopyButton";
 import { checkSyntax } from "@/lib/syntax";
@@ -22,7 +22,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
   const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; link?: string } | null>(null);
-  const [target, setTarget] = useState<{ sheetId: string; sheetName: string; scriptId?: string; deploymentId?: string } | null>(null);
+  const [target, setTarget] = useState<{ sheetId: string; sheetName: string; kind: TargetKind; scriptId?: string; deploymentId?: string } | null>(null);
   const [entry, setEntry] = useState("");
   const [web, setWeb] = useState(true);
   const [menu, setMenu] = useState(true);
@@ -37,17 +37,21 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
   const lacking = token ? missingScopes(token) : [];
   useEffect(() => {
     const prev = doc.registrations.find((r) => r.sheetId === target?.sheetId);
-    const want = prev?.entry ?? DEFAULT_ENTRY[doc.taskId];
+    const want = prev?.entry ?? DEFAULT_ENTRY[doc.taskId] ?? (doc.config?.entry as string | undefined);
     setEntry(want && fns.includes(want) ? want : fns[0] ?? "");
   }, [target, fns, doc.taskId, doc.registrations]);
   const passOk = Boolean(passUntil && passUntil > now);
+  const hint = (doc.config?.container as TargetKind | undefined) ?? null;
 
   function chooseNew() {
     const s = settings?.sheets.find((x) => x.id === pick);
-    const id = s?.id ?? sheetIdFromUrl(url);
-    if (!id) { setMsg({ ok: false, text: "시트를 고르거나 시트 주소를 붙여넣어 주세요." }); return; }
+    const t = s ? { kind: "sheet" as TargetKind, id: s.id } : parseTargetUrl(url);
+    if (!t) { setMsg({ ok: false, text: "시트를 고르거나 구글 시트·문서·슬라이드·설문지 주소를 붙여넣어 주세요." }); return; }
+    pickTarget(t.kind, t.id, s?.name);
+  }
+  function pickTarget(kind: TargetKind, id: string, name?: string) {
     const prev = doc.registrations.find((r) => r.sheetId === id);
-    setTarget({ sheetId: id, sheetName: s?.name ?? prev?.sheetName ?? "직접 입력한 시트", scriptId: prev?.scriptId, deploymentId: prev?.deploymentId });
+    setTarget({ sheetId: id, kind, sheetName: name ?? prev?.sheetName ?? (kind === "standalone" ? "단독 스크립트" : `직접 입력한 ${KIND_LABEL[kind]}`), scriptId: prev?.scriptId, deploymentId: prev?.deploymentId });
     setMsg(null); setAgree(false);
   }
 
@@ -62,14 +66,14 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
       }
       const r = await fetch("/api/register", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token.access, sheetId: target.sheetId, scriptId: target.scriptId, deploymentId: target.deploymentId, title: `시트 자동화 도우미 - ${doc.name}`, code: latest.code, entry, web, menu }),
+        body: JSON.stringify({ token: token.access, sheetId: target.sheetId, scriptId: target.scriptId, deploymentId: target.deploymentId, kind: target.kind, title: `시트 자동화 도우미 - ${doc.name}`, code: latest.code, entry, web, menu }),
       });
       const b = (await r.json().catch(() => ({}))) as { ok?: boolean; scriptId?: string; editorUrl?: string; created?: boolean; error?: string; needOtp?: boolean; deploymentId?: string; webAppUrl?: string; menu?: boolean; notes?: string[] };
       clearPass();
       if (!b.ok || !b.scriptId) { setMsg({ ok: false, text: b.error ?? "등록하지 못했습니다." }); return; }
       const d = await new ScriptStore(store).addRegistration(doc.id, {
         sheetId: target.sheetId, sheetName: target.sheetName, scriptId: b.scriptId, registeredAt: new Date().toISOString(), version: latest.v,
-        entry, deploymentId: b.deploymentId, webAppUrl: b.webAppUrl, menu: b.menu,
+        entry, deploymentId: b.deploymentId, webAppUrl: b.webAppUrl, menu: b.menu, kind: target.kind,
       });
       onDoc(d); setTarget(null); setAgree(false); setUrl(""); setPick("");
       const how = b.webAppUrl ? "위 「▶ 실행 URL」 버튼으로 열고 ▶ 실행을 누르세요. 처음 한 번은 구글 권한 허용 화면이 나옵니다." : "편집기를 열어 ▶실행을 한 번 누른 뒤 권한을 허용하세요.";
@@ -78,23 +82,24 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
     finally { setBusy(false); }
   }
 
-  if (!otpReady) return <section className="panel"><h2>시트에 등록</h2><p className="msg msg-warn">서버 OTP 설정이 없어 등록할 수 없습니다.</p></section>;
+  if (!otpReady) return <section className="panel"><h2>구글 파일에 등록</h2><p className="msg msg-warn">서버 OTP 설정이 없어 등록할 수 없습니다.</p></section>;
 
   return (
     <section className="panel">
-      <h2>시트에 등록</h2>
+      <h2>구글 파일에 등록</h2>
+      {hint && <p className="muted small">이 코드는 <b>{KIND_LABEL[hint]}</b>{hint === "standalone" ? "(파일 없이)" : "에 붙여"} 쓰는 예제입니다.</p>}
       {doc.registrations.length > 0 && (
         <ul className="plain reg-list">
           {doc.registrations.map((r) => (
             <li key={r.sheetId}>
-              <div><b>{r.sheetName}</b> <span className={`tag ${r.version < latest.v ? "tag-warn" : ""}`}>v{r.version}{r.version < latest.v ? " · 최신 아님" : ""}</span>
-                <div className="small-inline muted">{when(r.registeredAt)}{r.entry ? ` · 실행 함수 ${r.entry}` : ""}{r.menu ? " · 시트 메뉴 있음" : ""}</div></div>
+              <div><b>{r.sheetName}</b> <span className="tag tag-mute">{KIND_LABEL[r.kind ?? "sheet"]}</span> <span className={`tag ${r.version < latest.v ? "tag-warn" : ""}`}>v{r.version}{r.version < latest.v ? " · 최신 아님" : ""}</span>
+                <div className="small-inline muted">{when(r.registeredAt)}{r.entry ? ` · 실행 함수 ${r.entry}` : ""}{r.menu ? " · 메뉴 있음" : ""}</div></div>
               <div className="ver-btns">
                 {r.webAppUrl && <a className="btn btn-sm btn-primary" href={r.webAppUrl} target="_blank" rel="noreferrer">▶ 실행 URL</a>}
                 {r.webAppUrl && <CopyButton text={r.webAppUrl} label="URL 복사" />}
                 <a className="btn btn-sm" href={editorUrl(r.scriptId)} target="_blank" rel="noreferrer">편집기 열기</a>
-                <a className="btn btn-sm" href={`https://docs.google.com/spreadsheets/d/${r.sheetId}/edit`} target="_blank" rel="noreferrer">시트 열기</a>
-                <button className="btn btn-sm" onClick={() => { setTarget({ sheetId: r.sheetId, sheetName: r.sheetName, scriptId: r.scriptId, deploymentId: r.deploymentId }); setMsg(null); setAgree(false); }}>{r.webAppUrl ? `v${latest.v}로 재등록` : `v${latest.v}로 재등록 + 실행 URL`}</button>
+                {r.kind !== "standalone" && <a className="btn btn-sm" href={openFileUrl(r.kind, r.sheetId)} target="_blank" rel="noreferrer">{KIND_LABEL[r.kind ?? "sheet"]} 열기</a>}
+                <button className="btn btn-sm" onClick={() => { setTarget({ sheetId: r.sheetId, sheetName: r.sheetName, kind: r.kind ?? "sheet", scriptId: r.scriptId, deploymentId: r.deploymentId }); setMsg(null); setAgree(false); }}>{r.webAppUrl ? `v${latest.v}로 재등록` : `v${latest.v}로 재등록 + 실행 URL`}</button>
               </div>
             </li>
           ))}
@@ -105,7 +110,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
 
       {!target ? (
         <>
-          <h3 className="sub">새 시트에 등록</h3>
+          <h3 className="sub">새로 등록</h3>
           {settings && settings.sheets.length > 0 && (
             <label className="fld"><span className="fld-label">자주 쓰는 시트</span>
               <select value={pick} onChange={(e) => { setPick(e.target.value); setUrl(""); }}>
@@ -115,18 +120,21 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
             </label>
           )}
           <div className="row">
-            <input className="inp" value={url} onChange={(e) => { setUrl(e.target.value); setPick(""); }} placeholder="또는 시트 주소 붙여넣기 https://docs.google.com/spreadsheets/d/…" aria-label="시트 주소" />
+            <input className="inp" value={url} onChange={(e) => { setUrl(e.target.value); setPick(""); }} placeholder="또는 구글 시트·문서·슬라이드·설문지 주소 붙여넣기" aria-label="시트 주소" />
             <button className="btn btn-primary" onClick={chooseNew}>다음</button>
           </div>
-          <p className="muted small">시트 목록은 <Link className="link" href="/settings">설정</Link>에서 관리합니다.</p>
+          {!doc.registrations.some((r) => r.kind === "standalone") && (
+            <p><button className="btn btn-sm" onClick={() => pickTarget("standalone", "standalone")}>파일 없이 단독 스크립트로 등록</button> <span className="muted small">메일·드라이브·캘린더 예제용</span></p>
+          )}
+          <p className="muted small">자주 쓰는 시트 목록은 <Link className="link" href="/settings">설정</Link>에서 관리합니다.</p>
         </>
       ) : (
         <div className="confirm">
           <h3 className="sub">{target.scriptId ? "재등록" : "등록"} 확인</h3>
           <dl className="kv">
-            <dt>시트</dt><dd>{target.sheetName}</dd>
+            <dt>붙일 곳</dt><dd>{target.sheetName} <span className="tag tag-mute">{KIND_LABEL[target.kind]}</span></dd>
             <dt>올릴 버전</dt><dd>v{latest.v} {latest.note && <span className="muted">({latest.note})</span>}</dd>
-            <dt>방식</dt><dd>{target.scriptId ? "기존 스크립트의 「시트자동화도우미」 파일만 교체(다른 파일은 그대로)" : "이 시트에 새 스크립트 프로젝트를 만듦"}</dd>
+            <dt>방식</dt><dd>{target.scriptId ? "기존 스크립트의 「시트자동화도우미」 파일만 교체(다른 파일은 그대로)" : target.kind === "standalone" ? "파일 없는 새 스크립트 프로젝트를 만듦" : `이 ${KIND_LABEL[target.kind]}에 새 스크립트 프로젝트를 만듦`}</dd>
           </dl>
           <label className="fld"><span className="fld-label">실행 URL·메뉴로 실행할 함수</span>
             <select value={entry} onChange={(e) => setEntry(e.target.value)}>
@@ -134,7 +142,7 @@ export default function RegisterPanel({ doc, dirty, onDoc }: { doc: ScriptDoc; d
             </select>
           </label>
           <label className="fld-bool"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} /><span>나만 여는 실행 URL 만들기</span></label>
-          <label className="fld-bool"><input type="checkbox" checked={menu} onChange={(e) => setMenu(e.target.checked)} /><span>시트 위쪽에 「자동화」 메뉴 넣기 (PC·브라우저에서 보임)</span></label>
+          {target.kind !== "standalone" && <label className="fld-bool"><input type="checkbox" checked={menu} onChange={(e) => setMenu(e.target.checked)} /><span>{KIND_LABEL[target.kind]} 위쪽에 「자동화」 메뉴 넣기 (PC·브라우저에서 보임)</span></label>}
           {web && lacking.length > 0 && (
             <p className="msg msg-warn">실행 URL을 만들려면 권한을 한 번 더 허용해야 합니다. <button className="link" onClick={() => login(true)}>권한 다시 허용하기</button></p>
           )}

@@ -19,7 +19,7 @@ export default function Home() {
           <li><b>3</b> 저장·시트에 등록</li>
           <li><b>4</b> 실행 URL로 실행</li>
         </ol>
-        <p className="small"><Link className="link" href="/guide">처음이라면 사용 안내 보기 ›</Link></p>
+        <p className="small"><Link className="link" href="/guide">처음이라면 사용 안내 보기 ›</Link> · <Link className="link" href="/examples">예제 150개 이상 보기 ›</Link></p>
       </section>
 
       <section id="tasks" className="section">

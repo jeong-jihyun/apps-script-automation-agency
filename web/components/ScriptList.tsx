@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import RequireOwner from "./RequireOwner";
 import { ScriptStore, MAX_CODE, type IndexItem } from "@/lib/scriptStore";
-import { getTask } from "@/lib/tasks";
+import { taskIcon, taskLabel } from "@/lib/tasks";
 import { checkSyntax } from "@/lib/syntax";
 
 const when = (iso: string) => new Date(iso).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
@@ -58,10 +58,10 @@ function List() {
             {items.map((it) => (
               <li key={it.id}>
                 <Link href={`/scripts/edit?id=${it.id}`} className="script-item">
-                  <span className="script-ic" aria-hidden>{getTask(it.taskId)?.icon ?? "📄"}</span>
+                  <span className="script-ic" aria-hidden>{taskIcon(it.taskId)}</span>
                   <span className="card-body">
                     <strong>{it.name}</strong>
-                    <small>{getTask(it.taskId)?.name ?? "가져온 코드"} · v{it.latest} · 버전 {it.versions}개 · {when(it.updatedAt)}</small>
+                    <small>{taskLabel(it.taskId)} · v{it.latest} · 버전 {it.versions}개 · {when(it.updatedAt)}</small>
                   </span>
                   {it.registered > 0 ? <span className="tag">등록 {it.registered}</span> : <span className="tag tag-mute">미등록</span>}
                 </Link>

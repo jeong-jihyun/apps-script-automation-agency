@@ -182,3 +182,19 @@ ul.msg { padding: 10px 12px 10px 30px; }
 .faq summary { cursor: pointer; font-weight: 600; color: var(--navy); min-height: 28px; }
 .faq p { margin: 6px 0 0; font-size: 15px; }
 .hero .small { margin: 12px 0 0; }
+
+/* 예제 모음 */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.chip { font: inherit; font-size: 14px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--navy); cursor: pointer; }
+.chip.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tags .tag { margin-right: 0; }
+.ex-no { font-size: 13px; font-weight: 700; color: var(--teal); }
+.ex-no-inline { font-size: .7em; color: var(--teal); vertical-align: middle; }
+.md { font-size: 15px; }
+.md .md-h { font-size: 16px; color: var(--navy); margin: 16px 0 6px; }
+.md p { margin: 6px 0; }
+.md-list { margin: 6px 0; padding-left: 22px; display: grid; gap: 4px; }
+.md-nested { margin-left: 16px; list-style: circle; }
+.md code, .tags code, .plain code { background: var(--surface); padding: 1px 5px; border-radius: 5px; font-size: .92em; }
+@media (max-width: 420px) { .brand span:last-child { display: none; } }

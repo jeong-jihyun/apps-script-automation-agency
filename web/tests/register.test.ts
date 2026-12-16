@@ -8,10 +8,10 @@ const SHEET = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
 const SCRIPT = "1ScriptIdAbCdEfGhIjKlMnOpQrStUvWx";
 const DEP = "AKfycbDeploymentIdAbCdEfGhIjKlMnOp";
 const res = (status: number, b: unknown) => new Response(JSON.stringify(b), { status });
-const base = { token: "t", sheetId: SHEET, title: "x", code: "function a(){}", entry: "a", web: true, menu: true };
+const base = { token: "t", sheetId: SHEET, title: "x", code: "function a(){}", entry: "a", web: true, menu: true, kind: "sheet" as const };
 
 test("입력 검사: 시트 ID·구문 오류·없는 실행 함수", () => {
-  assert.throws(() => validateInput({ sheetId: "x", code: "function a(){}", entry: "a" }), /시트 주소/);
+  assert.throws(() => validateInput({ sheetId: "x", code: "function a(){}", entry: "a" }), /파일 주소/);
   assert.throws(() => validateInput({ sheetId: SHEET, code: "function a( {", entry: "a" }), /구문 오류/);
   assert.throws(() => validateInput({ sheetId: SHEET, code: "function a(){}", entry: "b" }), /실행할 함수/);
   assert.equal(validateInput({ sheetId: SHEET, code: "function a(){}", entry: "a", title: "" }).title, "시트 자동화 도우미");
@@ -66,7 +66,7 @@ test("재등록: 다른 파일·매니페스트 보존, 같은 배포 갱신(URL
   assert.deepEqual(put.files.map((x: { name: string }) => x.name), ["appsscript", "내코드", OUR_FILE, RUNNER_FILE]);
   assert.equal(JSON.parse(put.files[0].source).timeZone, "Asia/Tokyo");
   assert.ok(calls.some((c) => c.m === "PUT" && c.u.endsWith(`/deployments/${DEP}`)));
-  await assert.rejects(registerScript({ ...base, scriptId: SCRIPT }, mk("다른시트ID_____________")), /다른 시트/);
+  await assert.rejects(registerScript({ ...base, scriptId: SCRIPT }, mk("다른시트ID_____________")), /다른 파일/);
 });
 
 test("사용자 코드에 doGet이 있으면 실행 URL은 만들지 않음", async () => {
@@ -80,4 +80,21 @@ test("사용자 코드에 doGet이 있으면 실행 URL은 만들지 않음", as
 test("구글 오류는 한국어로", async () => {
   const f = (async () => res(403, { error: { message: "User has not enabled the Apps Script API." } })) as unknown as typeof fetch;
   await assert.rejects(registerScript(base, f), /Apps Script API 설정이 꺼져/);
+});
+
+test("단독 스크립트: parentId 없이 생성, 메뉴 없음 / 문서용 메뉴는 DocumentApp", async () => {
+  const calls: { m: string; u: string; b?: string }[] = [];
+  const f = (async (u: string, i: RequestInit = {}) => {
+    const m = i.method ?? "GET"; calls.push({ m, u, b: i.body as string });
+    if (m === "POST" && u.endsWith("/projects")) return res(200, { scriptId: SCRIPT });
+    if (u.endsWith("/versions")) return res(200, { versionNumber: 1 });
+    if (u.endsWith("/deployments")) return res(200, { deploymentId: DEP });
+    return res(200, {});
+  }) as unknown as typeof fetch;
+  const v = validateInput({ sheetId: "standalone", kind: "standalone", code: "function a(){}", entry: "a" });
+  const r = await registerScript({ ...v, token: "t" }, f);
+  assert.equal(JSON.parse(calls[0].b!).parentId, undefined);
+  assert.equal(r.menu, false);
+  assert.throws(() => validateInput({ sheetId: SHEET, kind: "standalone", code: "function a(){}", entry: "a" }), /파일 주소/);
+  assert.match(buildRunner({ entry: "a", web: false, menu: true, ui: "doc" }), /DocumentApp\.getUi\(\)/);
 });

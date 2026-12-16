@@ -116,3 +116,10 @@ export const TASKS: Task[] = [
 ];
 
 export const getTask = (id: string) => TASKS.find((t) => t.id === id);
+
+/** 저장한 스크립트의 종류 이름: 작업 / 예제 / 가져온 코드 */
+export function taskLabel(taskId: string) {
+  if (taskId.startsWith("example:")) return `예제 ${taskId.slice(8)}`;
+  return getTask(taskId)?.name ?? "가져온 코드";
+}
+export const taskIcon = (taskId: string) => (taskId.startsWith("example:") ? "📚" : getTask(taskId)?.icon ?? "📄");

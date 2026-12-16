@@ -124,3 +124,23 @@ export async function checkScriptApi(api: ReturnType<typeof makeApi>): Promise<{
 }
 
 export const sheetIdFromUrl = (u: string) => /\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/.exec(u)?.[1] ?? (/^[a-zA-Z0-9_-]{30,}$/.test(u.trim()) ? u.trim() : null);
+
+export type TargetKind = "sheet" | "doc" | "slides" | "form" | "standalone";
+const KIND_BY_PATH: Record<string, TargetKind> = { spreadsheets: "sheet", document: "doc", presentation: "slides", forms: "form" };
+export const KIND_LABEL: Record<TargetKind, string> = { sheet: "시트", doc: "문서", slides: "슬라이드", form: "설문지", standalone: "단독 스크립트" };
+/** 구글 시트·문서·슬라이드·설문지 주소에서 종류와 ID를 읽는다(설문지 응답 주소 /e/ 는 편집 주소가 아니라 거부). */
+export function parseTargetUrl(u: string): { kind: TargetKind; id: string } | null {
+  const m = /docs\.google\.com\/(spreadsheets|document|presentation|forms)\/d\/([a-zA-Z0-9_-]{20,})/.exec(u);
+  if (m) return { kind: KIND_BY_PATH[m[1]], id: m[2] };
+  const id = sheetIdFromUrl(u);
+  return id ? { kind: "sheet", id } : null;
+}
+export function openFileUrl(kind: TargetKind | undefined, id: string) {
+  switch (kind ?? "sheet") {
+    case "doc": return `https://docs.google.com/document/d/${id}/edit`;
+    case "slides": return `https://docs.google.com/presentation/d/${id}/edit`;
+    case "form": return `https://docs.google.com/forms/d/${id}/edit`;
+    case "standalone": return "";
+    default: return `https://docs.google.com/spreadsheets/d/${id}/edit`;
+  }
+}

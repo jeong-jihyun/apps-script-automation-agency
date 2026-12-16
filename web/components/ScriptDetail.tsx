@@ -7,7 +7,7 @@ import RequireOwner from "./RequireOwner";
 import CodeEditor from "./CodeEditor";
 import RegisterPanel from "./RegisterPanel";
 import { ScriptStore, diffLines, gsFileName, type ScriptDoc, type Version } from "@/lib/scriptStore";
-import { getTask } from "@/lib/tasks";
+import { taskIcon, taskLabel } from "@/lib/tasks";
 
 const when = (iso: string) => new Date(iso).toLocaleString("ko-KR", { dateStyle: "short", timeStyle: "short" });
 
@@ -82,9 +82,9 @@ function Detail() {
           <button className="btn" onClick={() => { setRenaming(false); setName(doc.name); }}>취소</button>
         </div>
       ) : (
-        <h1>{getTask(doc.taskId)?.icon ?? "📄"} {doc.name} <button className="link small-link" onClick={() => setRenaming(true)}>이름 바꾸기</button></h1>
+        <h1>{taskIcon(doc.taskId)} {doc.name} <button className="link small-link" onClick={() => setRenaming(true)}>이름 바꾸기</button></h1>
       )}
-      <p className="muted">{getTask(doc.taskId)?.name ?? "가져온 코드"} · 최신 v{latest.v} · {when(doc.updatedAt)}</p>
+      <p className="muted">{taskLabel(doc.taskId)} · 최신 v{latest.v} · {when(doc.updatedAt)}</p>
 
       <div className="builder">
         <section className="panel">
