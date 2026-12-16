@@ -96,7 +96,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .csv { font-family: ui-monospace, "D2Coding", Menlo, Consolas, monospace; font-size: 14px; min-height: 0; resize: vertical; }
 
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 12px 0; }
-.btn { font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--navy); cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; line-height: 1.2; text-decoration: none; font: inherit; font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--navy); cursor: pointer; }
 .btn:hover { border-color: var(--teal); }
 .btn-primary { background: var(--teal); border-color: var(--teal); color: #fff; }
 .btn-primary:hover { background: #12696a; }
@@ -144,7 +144,7 @@ ul.msg { padding: 10px 12px 10px 30px; }
 .err-text { color: var(--danger); }
 
 /* 4단계: 내 스크립트 */
-.btn-ghost { display: inline-flex; align-items: center; }
+.btn-ghost { }
 .btn-danger { color: var(--danger); border-color: #f1c4bf; }
 .btn-danger:hover { border-color: var(--danger); }
 .tag-mute { background: var(--surface); color: var(--muted); }
